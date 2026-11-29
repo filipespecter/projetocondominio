@@ -589,9 +589,11 @@ class VisitorService extends BaseService {
       );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -658,9 +660,11 @@ class VisitorService extends BaseService {
       );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -720,9 +724,11 @@ class VisitorService extends BaseService {
         );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -782,9 +788,11 @@ class VisitorService extends BaseService {
         );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -1184,6 +1192,24 @@ class VisitorService extends BaseService {
     if (now > invitation.invitationValidUntil) {
       await visitorRepository.markInvitationExpired(invitation.id, condominiumId);
       throw new ApiError("Este QR está expirado.", 410);
+    }
+
+    // O convite só vale enquanto quem convidou continua morador ativo da
+    // mesma unidade (ex.: inquilino que se mudou não libera mais a portaria).
+    if (invitation.invitedByResidentId) {
+      const anfitriao = invitation.invitedBy;
+      const anfitriaoAtivo =
+        anfitriao &&
+        !anfitriao.deletedAt &&
+        anfitriao.apartmentId === invitation.apartmentId &&
+        anfitriao.user?.status === "ACTIVE" &&
+        !anfitriao.user?.deletedAt;
+      if (!anfitriaoAtivo) {
+        throw new ApiError(
+          "Este QR não é mais válido: o morador que enviou o convite não está mais ativo nesta unidade.",
+          409
+        );
+      }
     }
 
     const consumed = await visitorRepository.consumeInvitation(

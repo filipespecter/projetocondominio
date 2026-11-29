@@ -54,8 +54,11 @@ import {
 import subscriptionAccessMiddleware from "../middlewares/subscriptionAccessMiddleware.js";
 import { requireFeature } from "../middlewares/featureAccessMiddleware.js";
 import { onboardingLimiter,webhookLimiter } from "../middlewares/securityMiddleware.js";
+import { limitedViewMiddleware } from "../middlewares/limitedViewMiddleware.js";
 
 export const router = Router();
+// Morador e porteiro: respostas sem hashes e sem dados internos de outros usuários.
+router.use(limitedViewMiddleware);
 router.use("/v1/session", sessionRoutes);
 
 /**

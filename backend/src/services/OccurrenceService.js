@@ -710,14 +710,51 @@ class OccurrenceService extends BaseService {
     }
 
     if (
-      authenticatedUser?.role ===
-        "RESIDENT" &&
+      ["RESIDENT", "DOORMAN"].includes(
+        authenticatedUser?.role
+      ) &&
       before.createdByUserId !==
         authenticatedUser.id
     ) {
       throw new ApiError(
         "Você não possui permissão para alterar esta ocorrência.",
         403
+      );
+    }
+
+    if (
+      authenticatedUser?.role ===
+      "DOORMAN"
+    ) {
+      // A portaria corrige o próprio registro enquanto a
+      // administração ainda não começou a tratar.
+      if (
+        !["NEW", "FORWARDED"].includes(
+          before.status
+        )
+      ) {
+        throw new ApiError(
+          "Este registro já está sendo tratado pela administração e não pode mais ser editado.",
+          409
+        );
+      }
+
+      const permitidosPortaria = [
+        "title",
+        "description",
+        "category",
+        "type",
+        "priority",
+        "apartmentId",
+        "shift",
+        "dutyDate",
+      ];
+
+      data = Object.fromEntries(
+        Object.entries(data ?? {})
+          .filter(([key]) =>
+            permitidosPortaria.includes(key)
+          )
       );
     }
 
@@ -1278,14 +1315,28 @@ class OccurrenceService extends BaseService {
     }
 
     if (
-      authenticatedUser?.role ===
-        "RESIDENT" &&
+      ["RESIDENT", "DOORMAN"].includes(
+        authenticatedUser?.role
+      ) &&
       before.createdByUserId !==
         authenticatedUser.id
     ) {
       throw new ApiError(
         "Você não possui permissão para cancelar esta ocorrência.",
         403
+      );
+    }
+
+    if (
+      authenticatedUser?.role ===
+        "DOORMAN" &&
+      !["NEW", "FORWARDED"].includes(
+        before.status
+      )
+    ) {
+      throw new ApiError(
+        "Este registro já está sendo tratado pela administração e não pode mais ser cancelado.",
+        409
       );
     }
 

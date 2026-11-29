@@ -196,7 +196,8 @@ occurrenceRoutes.patch(
  */
 occurrenceRoutes.patch(
   "/:id/in-review",
-  operationalRoles,
+  // Somente a administração trata/resolve. A portaria registra e acompanha.
+  administrativeRoles,
   validateOccurrenceId,
   (req, res, next) =>
     OccurrenceController.markAsInReview(
@@ -213,7 +214,8 @@ occurrenceRoutes.patch(
  */
 occurrenceRoutes.patch(
   "/:id/start",
-  operationalRoles,
+  // Somente a administração trata/resolve. A portaria registra e acompanha.
+  administrativeRoles,
   validateOccurrenceId,
   (req, res, next) =>
     OccurrenceController.startProgress(
@@ -230,7 +232,8 @@ occurrenceRoutes.patch(
  */
 occurrenceRoutes.patch(
   "/:id/resolve",
-  operationalRoles,
+  // Somente a administração trata/resolve. A portaria registra e acompanha.
+  administrativeRoles,
   validateOccurrenceId,
   validateResolveOccurrence,
   (req, res, next) =>

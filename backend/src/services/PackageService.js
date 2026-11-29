@@ -518,6 +518,23 @@ class PackageService extends BaseService {
         );
       }
 
+      // O registro é a prova de quem levou a encomenda: exige dados mínimos
+      // confiáveis (nome e sobrenome e um documento com pelo menos 5 dígitos/letras).
+      const nomeInformado = String(data.withdrawnBy).trim().replace(/\s+/g, " ");
+      const documentoInformado = String(data.withdrawnDocument).replace(/[^0-9A-Za-z]/g, "");
+      if (nomeInformado.split(" ").filter((parte) => parte.length >= 2).length < 2) {
+        throw new ApiError(
+          "Informe o nome e o sobrenome de quem está retirando.",
+          422
+        );
+      }
+      if (documentoInformado.length < 5) {
+        throw new ApiError(
+          "Informe um documento válido (CPF, RG ou outro com pelo menos 5 dígitos).",
+          422
+        );
+      }
+
       pickupPersonType =
         "OTHER_PERSON";
       withdrawnBy =

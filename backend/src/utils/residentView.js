@@ -89,7 +89,42 @@ export function stripUsers(value, depth = 0) {
 }
 
 export function residentVisitor(visitor) {
-  return stripUsers(visitor);
+  const limpo = stripUsers(visitor);
+  if (limpo && typeof limpo === "object" && !Array.isArray(limpo)) {
+    delete limpo.invitationTokenHash;
+  }
+  return limpo;
+}
+
+/**
+ * Campos que nunca devem sair da API para morador ou porteiro.
+ */
+const CAMPOS_SIGILOSOS = new Set([
+  "passwordHash",
+  "pickupTokenHash",
+  "pickupCodeHash",
+  "invitationTokenHash",
+  "tokenHash",
+  "refreshTokenHash",
+]);
+
+/**
+ * Remove, em qualquer nível, os campos sigilosos e reduz outros
+ * usuários a { id, name }. Usado no filtro de saída da API.
+ */
+export function limparParaPerfilRestrito(valor) {
+  const semUsuarios = stripUsers(valor);
+  const remover = (item, profundidade = 0) => {
+    if (profundidade > 8 || !item || typeof item !== "object" || item instanceof Date) return item;
+    if (Array.isArray(item)) return item.map((x) => remover(x, profundidade + 1));
+    const saida = {};
+    for (const [chave, conteudo] of Object.entries(item)) {
+      if (CAMPOS_SIGILOSOS.has(chave)) continue;
+      saida[chave] = remover(conteudo, profundidade + 1);
+    }
+    return saida;
+  };
+  return remover(semUsuarios);
 }
 
 export function residentNotice(notice) {

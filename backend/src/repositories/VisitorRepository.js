@@ -181,7 +181,8 @@ class VisitorRepository extends BaseRepository {
   async authorize(
     id,
     condominiumId,
-    authorizedByUserId
+    authorizedByUserId,
+    expectedStatus = "WAITING"
   ) {
     const result =
       await this.updateMany(
@@ -189,6 +190,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "AUTHORIZED",
@@ -209,7 +213,8 @@ class VisitorRepository extends BaseRepository {
 
   async registerEntry(
     id,
-    condominiumId
+    condominiumId,
+    expectedStatus = "AUTHORIZED"
   ) {
     const result =
       await this.updateMany(
@@ -217,6 +222,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "INSIDE",
@@ -236,7 +244,8 @@ class VisitorRepository extends BaseRepository {
 
   async registerExit(
     id,
-    condominiumId
+    condominiumId,
+    expectedStatus = "INSIDE"
   ) {
     const result =
       await this.updateMany(
@@ -244,6 +253,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "EXITED",
@@ -264,7 +276,8 @@ class VisitorRepository extends BaseRepository {
   async deny(
     id,
     condominiumId,
-    authorizedByUserId
+    authorizedByUserId,
+    expectedStatus = "WAITING"
   ) {
     const result =
       await this.updateMany(
@@ -272,6 +285,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "DENIED",

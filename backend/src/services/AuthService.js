@@ -39,9 +39,9 @@ class AuthService {
       safeUser.condominium={...c,settings:{...(c.settings||{}),whatsapp:{}}};
     }
 
-    // Morador não precisa de dados internos da plataforma
+    // Morador e porteiro não precisam de dados internos da plataforma
     // nem do contrato/aprovação do condomínio.
-    if (safeUser.role === "RESIDENT") {
+    if (["RESIDENT", "DOORMAN"].includes(safeUser.role)) {
       for (const key of Object.keys(safeUser)) {
         if (key.startsWith("platform")) {
           delete safeUser[key];
