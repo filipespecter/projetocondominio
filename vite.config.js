@@ -11,7 +11,9 @@ export default defineConfig({
       injectRegister: "auto",
 
       includeAssets: [
-        "favicon.svg",
+        "favicon.ico",
+        "favicon-16x16.png",
+        "favicon-32x32.png",
         "pwa-192x192.png",
         "pwa-512x512.png",
         "pwa-maskable-512x512.png",

@@ -67,6 +67,29 @@ export function mascaraDocumento(valor) {
   return texto.replace(/[^\d.\-/]/g, "");
 }
 
+// Documento do visitante (CPF ou RG), enquanto digita: só números vão
+// sendo formatados como CPF (até 11) ou CNPJ (12 a 14). Com letra
+// (ex.: RG terminado em X), sai a formatação e ficam letras e números.
+export function mascaraDocumentoDigitando(valor) {
+  const texto = String(valor ?? "");
+  if (/[A-Za-z]/.test(texto)) {
+    return texto.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 20);
+  }
+  const d = soDigitos(texto).slice(0, 14);
+  return d.length <= 11 ? mascaraCPF(d) : mascaraCNPJ(d);
+}
+
+// Ao sair do campo: 11 dígitos = CPF, 14 = CNPJ; outro tamanho é RG
+// e fica só com os números.
+export function finalizarDocumento(valor) {
+  const texto = String(valor ?? "").trim();
+  if (/[A-Za-z]/.test(texto)) return texto.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const d = soDigitos(texto);
+  if (d.length === 11) return mascaraCPF(d);
+  if (d.length === 14) return mascaraCNPJ(d);
+  return d;
+}
+
 // "08:00 às 22:00"
 export function mascaraIntervaloHoras(valor) {
   const completo = String(valor ?? "").match(/^\s*(\d{1,2})[:h](\d{2})\s*(?:às|as|a|-|até)\s*(\d{1,2})[:h](\d{2})\s*$/i);

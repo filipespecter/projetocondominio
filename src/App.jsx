@@ -71,6 +71,8 @@ import SugestoesMorador from "./pages/morador/SugestoesMorador";
 import VisitantesMorador from "./pages/morador/VisitantesMorador";
 import ServicosApartamentoMorador from "./pages/morador/ServicosApartamentoMorador";
 
+import logoStarCompleta from "./assets/images/logo-star-infinity-completa.png";
+
 function Home() {
   const navigate = useNavigate();
 
@@ -80,11 +82,11 @@ function Home() {
       <div style={styles.bgOrbTwo}></div>
 
       <div className="ic-home-box" style={styles.homeBox}>
-        <div style={styles.brandMark}>✦</div>
-
-        <span style={styles.brandBadge}>
-          Star Infinity Code
-        </span>
+        <img
+          src={logoStarCompleta}
+          alt="Star Infinity Code"
+          style={styles.brandLogo}
+        />
 
         <h1 className="ic-home-title" style={styles.title}>InfinityCondo</h1>
 
@@ -393,6 +395,14 @@ const styles = {
     zIndex: 2
   },
 
+  brandLogo: {
+    width: "min(300px, 72vw)",
+    height: "auto",
+    display: "block",
+    margin: "0 auto 14px",
+    filter: "drop-shadow(0 14px 30px rgb(var(--ic-primary-rgb) / 0.18))"
+  },
+
   brandMark: {
     width: "92px",
     height: "92px",
@@ -423,7 +433,12 @@ const styles = {
     margin: "0",
     fontWeight: "900",
     letterSpacing: "-1px",
-    color: "#111827"
+    color: "#5b21b6",
+    background: "linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #a855f7 100%)",
+    WebkitBackgroundClip: "text",
+    backgroundClip: "text",
+    WebkitTextFillColor: "transparent",
+    paddingBottom: "4px"
   },
 
   subtitle: {

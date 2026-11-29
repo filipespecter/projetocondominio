@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { notify } from "../../components/GlobalDialogs.jsx";
 import authApi from "../../Services/authApi.js";
-import { mascaraDocumento, mascaraTelefone } from "../../utils/mascaras.js";
+import { mascaraDocumentoDigitando, finalizarDocumento, mascaraTelefone } from "../../utils/mascaras.js";
 import { rotuloUnidade } from "../../utils/unidade.js";
 import { dataHora } from "../../utils/porteiro.js";
 import visitorApi from "../../Services/visitorApi.js";
@@ -696,7 +696,8 @@ function VisitantesPorteiro() {
               maxLength={20}
               placeholder="CPF ou RG"
               value={form.documento}
-              onChange={(e) => setForm({ ...form, documento: mascaraDocumento(e.target.value) })}
+              onChange={(e) => setForm({ ...form, documento: mascaraDocumentoDigitando(e.target.value) })}
+              onBlur={(e) => setForm((atual) => ({ ...atual, documento: finalizarDocumento(e.target.value) }))}
               style={styles.input}
             />
           </label>

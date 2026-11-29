@@ -5,7 +5,7 @@ import OperationalHistoryTools from "../../components/OperationalHistoryTools.js
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useRef, useState } from "react";
 import visitorApi from "../../Services/visitorApi";
-import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
+import { mascaraTelefone, mascaraDocumentoDigitando, finalizarDocumento } from "../../utils/mascaras.js";
 import { rotuloUnidade } from "../../utils/unidade.js";
 
 function Visitantes() {
@@ -184,11 +184,6 @@ function Visitantes() {
     visitantesNormalizados.filter(
       (v) => v.status === "Saiu"
     );
-
-  function limparDocumento(valor) {
-    return String(valor || "")
-      .replace(/[^\dA-Za-z.-]/g, "");
-  }
 
   function limparTelefone(valor) {
     return String(valor || "")
@@ -756,12 +751,20 @@ function Visitantes() {
 
                   <input
                     placeholder="CPF ou RG"
+                    maxLength={20}
+                    inputMode="text"
                     value={novoVisitante.documento}
                     onChange={(e) =>
                       setNovoVisitante({
                         ...novoVisitante,
-                        documento: mascaraDocumento(limparDocumento(e.target.value))
+                        documento: mascaraDocumentoDigitando(e.target.value)
                       })
+                    }
+                    onBlur={(e) =>
+                      setNovoVisitante((atual) => ({
+                        ...atual,
+                        documento: finalizarDocumento(e.target.value)
+                      }))
                     }
                     style={styles.input}
                   />

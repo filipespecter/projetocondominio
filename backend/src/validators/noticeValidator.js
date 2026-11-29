@@ -195,9 +195,14 @@ const attachmentFileSchema = z.object({
   dataUrl: z.string().startsWith("data:", "Anexo inválido.").max(2200 * 1024, "Cada anexo deve possuir no máximo 1,5 MB."),
 }).strict();
 
+// Até 10 anexos por envio; juntos, até 8 MB (cabe no limite de 12 MB da requisição).
 const attachmentFilesSchema = z
   .array(attachmentFileSchema)
-  .max(5, "A assembleia pode possuir no máximo 5 anexos por atualização.")
+  .max(10, "A assembleia pode possuir no máximo 10 anexos por atualização.")
+  .refine(
+    (files) => files.reduce((total, file) => total + file.dataUrl.length, 0) <= Math.ceil(8 * 1024 * 1024 * 4 / 3) + 10 * 200,
+    "Os anexos juntos devem somar no máximo 8 MB."
+  )
   .optional();
 
 function validateAssemblyFields(data, ctx, partial = false) {
