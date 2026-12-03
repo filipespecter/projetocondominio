@@ -1,4 +1,5 @@
 import managementReportRoutes from "./management-report.routes.js";
+import dataExportRoutes from "./data-export.routes.js";
 import { Router } from "express";
 
 import authRoutes from "./auth.routes.js";
@@ -621,6 +622,17 @@ router.use(
  * =====================================================
  */
 router.use("/v1/management-reports",...operationalGuards,managementReportRoutes);
+
+/**
+ * =====================================================
+ * EXPORTAÇÃO DE DADOS POR PERÍODO — síndico mestre
+ * =====================================================
+ */
+router.use(
+  "/v1/data-export",
+  ...operationalGuards,
+  dataExportRoutes
+);
 
 router.use(
   "/v1/analytics",

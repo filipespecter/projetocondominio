@@ -38,6 +38,7 @@ const MODULOS = {
   COMMON_AREA: "Áreas comuns",
   COMMUNICATION: "Comunicações",
   CONDOMINIUM: "Condomínio",
+  DATA_EXPORT: "Exportação de dados",
   CONDOMINIUM_APPROVAL: "Aprovação de condomínio",
   CONDOMINIUM_ONBOARDING: "Cadastro de condomínio",
   CONDOMINIUM_STRUCTURE: "Estrutura do condomínio",

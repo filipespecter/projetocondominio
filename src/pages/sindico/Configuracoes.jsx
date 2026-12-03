@@ -1,5 +1,6 @@
 import {FiSettings,FiCreditCard,FiAlertTriangle} from "react-icons/fi";
 import CondominiumRequests from "../../components/CondominiumRequests.jsx";
+import ExportacaoDados from "../../components/ExportacaoDados.jsx";
 import "./GestaoVisual.css";
 import WhatsAppConnection from "../../components/WhatsAppConnection.jsx";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
@@ -500,6 +501,8 @@ function Configuracoes() {
             </div>
           </div>
 
+          <ExportacaoDados habilitado={isMestre} />
+
           <div style={styles.infoGrid}>
             <InfoCard title="Última exportação" value={ultimoBackup} />
             <InfoCard title="Permissão" value={isMestre ? "Liberado" : "Restrito"} />
@@ -511,7 +514,7 @@ function Configuracoes() {
               <h3>💾 Exportar configurações</h3>
               <p>
                 Baixe um JSON com as configurações deste condomínio.
-                Ele não inclui moradores, reservas ou outros dados do PostgreSQL.
+                Para moradores, avisos, reservas e outros registros, use "Exportar dados por período" acima.
               </p>
 
               <button
@@ -526,7 +529,7 @@ function Configuracoes() {
             <div style={styles.backupCardGold}>
               <h3>♻️ Backup do banco de dados</h3>
               <p>
-                O backup completo e a restauração do PostgreSQL são feitos pela equipe da plataforma no servidor. Solicite à Star Infinity Code quando precisar restaurar dados.
+                O backup completo do servidor continua com a equipe da plataforma. Em caso de perda geral de dados, solicite a restauração à Star Infinity Code.
               </p>
             </div>
           </div>
