@@ -68,10 +68,10 @@ import AvisosMorador from "./pages/morador/AvisosMorador";
 import EncomendasMorador from "./pages/morador/EncomendasMorador";
 import ReservasMorador from "./pages/morador/ReservasMorador";
 import SugestoesMorador from "./pages/morador/SugestoesMorador";
-import VisitantesMorador from "./pages/morador/VisitantesMorador";
-import ServicosApartamentoMorador from "./pages/morador/ServicosApartamentoMorador";
+import VisitantesServicosMorador from "./pages/morador/VisitantesServicosMorador";
 
 import logoStarCompleta from "./assets/images/logo-star-infinity-completa.png";
+import logoInfinityCondo from "./assets/images/infinitycondo-logo-claro.png";
 
 function Home() {
   const navigate = useNavigate();
@@ -83,12 +83,15 @@ function Home() {
 
       <div className="ic-home-box" style={styles.homeBox}>
         <img
-          src={logoStarCompleta}
-          alt="Star Infinity Code"
+          src={logoInfinityCondo}
+          alt=""
+          aria-hidden="true"
+          className="ic-home-logo"
           style={styles.brandLogo}
         />
 
-        <h1 className="ic-home-title" style={styles.title}>InfinityCondo</h1>
+        {/* O nome já aparece no logo; o título fica para leitores de tela e buscadores. */}
+        <h1 className="ic-home-title" style={styles.srOnly}>InfinityCondo</h1>
 
         <p className="ic-home-subtitle" style={styles.subtitle}>
           Plataforma inteligente de gestão condominial.
@@ -146,11 +149,14 @@ function Home() {
           </span>
         </button>
 
-        <p style={styles.footer}>
-          Powered by <strong>Star Infinity Code</strong> © 2026
-          <br />
-          <a href="/privacidade.html" style={{ color: "inherit" }}>Política de Privacidade</a>
-        </p>
+        <div className="ic-home-footer" style={styles.footer}>
+          <img src={logoStarCompleta} alt="Star Infinity Code" style={styles.footerLogo} />
+          <p style={styles.footerText}>
+            Powered by <strong>Star Infinity Code</strong> © 2026
+            <br />
+            <a href="/privacidade.html" style={{ color: "inherit" }}>Política de Privacidade</a>
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -327,8 +333,8 @@ function App() {
           <Route path="encomendas" element={<EncomendasMorador />} />
           <Route path="reservas" element={<ReservasMorador />} />
           <Route path="sugestoes" element={<SugestoesMorador />} />
-          <Route path="visitantes" element={<VisitantesMorador />} />
-          <Route path="servicos-apartamento" element={<ServicosApartamentoMorador />} />
+          <Route path="visitantes" element={<VisitantesServicosMorador />} />
+          <Route path="servicos-apartamento" element={<VisitantesServicosMorador />} />
           <Route path="assembleias" element={<Assembleias />} />
         </Route>
 
@@ -396,11 +402,35 @@ const styles = {
   },
 
   brandLogo: {
-    width: "min(300px, 72vw)",
+    width: "min(330px, 74vw)",
     height: "auto",
     display: "block",
-    margin: "0 auto 14px",
-    filter: "drop-shadow(0 14px 30px rgb(var(--ic-primary-rgb) / 0.18))"
+    margin: "0 auto 10px",
+    filter: "drop-shadow(0 14px 30px rgb(var(--ic-primary-rgb) / 0.16))"
+  },
+
+  srOnly: {
+    position: "absolute",
+    width: "1px",
+    height: "1px",
+    padding: 0,
+    margin: "-1px",
+    overflow: "hidden",
+    clip: "rect(0, 0, 0, 0)",
+    whiteSpace: "nowrap",
+    border: 0
+  },
+
+  footerLogo: {
+    width: "150px",
+    height: "auto",
+    display: "block"
+  },
+
+  footerText: {
+    margin: 0,
+    textAlign: "left",
+    lineHeight: 1.5
   },
 
   brandMark: {
@@ -477,9 +507,14 @@ const styles = {
   },
 
   footer: {
-    margin: "34px 0 0",
+    margin: "30px 0 0",
     color: "#6b7280",
-    fontSize: "13px"
+    fontSize: "13px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "14px",
+    flexWrap: "wrap"
   }
 };
 

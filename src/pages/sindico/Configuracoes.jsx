@@ -1,6 +1,8 @@
 import {FiSettings,FiCreditCard,FiAlertTriangle} from "react-icons/fi";
 import CondominiumRequests from "../../components/CondominiumRequests.jsx";
 import ExportacaoDados from "../../components/ExportacaoDados.jsx";
+import PreferenciasReservasAlertas from "../../components/PreferenciasReservasAlertas.jsx";
+import "../../styles/preferenciasAlertas.css";
 import "./GestaoVisual.css";
 import WhatsAppConnection from "../../components/WhatsAppConnection.jsx";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
@@ -25,7 +27,8 @@ function Configuracoes() {
   const [preferencias, setPreferencias] = useState({
     nomeSistema: "InfinityCondo", assinaturaRelatorios: "Síndico / Administração", formatoData: "pt-BR",
     notificacoes: true, confirmacaoExclusao: true, backupAutomatico: true,
-    notificarReserva: true, notificarEncomenda: true, notificarOcorrencia: true, notificarVisitante: true, notificarSugestao: true, notificarReclamacao: true
+    notificarReserva: true, notificarEncomenda: true, notificarOcorrencia: true, notificarVisitante: true, notificarSugestao: true, notificarReclamacao: true,
+    antecedenciaReservaHoras: 0, emailsAlerta: [], alertasEmail: {}
   });
 
   const [whatsappConfig, setWhatsappConfig] = useState({ ativo: false, channel: "EMAIL", provider: "Meta Cloud API", token: "", appSecret: "", verifyToken: "", phoneNumberId: "", templateName: "", languageCode: "pt_BR", apiVersion: "v23.0", numeroEmpresa: "", webhook: "" });
@@ -676,6 +679,8 @@ function Configuracoes() {
               }
             />
           </div>
+
+          <PreferenciasReservasAlertas preferencias={preferencias} setPreferencias={setPreferencias} />
         </section>
       )}
       </div></div>

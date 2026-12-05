@@ -7,7 +7,7 @@ import {
   useNavigate
 } from "react-router-dom";
 
-import { FiHome, FiVolume2, FiPackage, FiCalendar, FiLogOut, FiMessageSquare, FiUsers, FiTool } from "react-icons/fi";
+import { FiHome, FiVolume2, FiPackage, FiCalendar, FiLogOut, FiMessageSquare, FiUsers } from "react-icons/fi";
 
 import { useEffect, useState } from "react";
 import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
@@ -237,7 +237,7 @@ function DashboardMoradorLayout() {
               to="/dashboard/morador/visitantes"
               style={{
                 ...styles.item,
-                ...(active("/dashboard/morador/visitantes")
+...(active("/dashboard/morador/visitantes") || active("/dashboard/morador/servicos-apartamento")
                   ? styles.active
                   : {})
               }}
@@ -246,8 +246,8 @@ function DashboardMoradorLayout() {
                 <FiUsers />
               </span>
 
-              <span>
-                Convites de visitantes
+<span>
+                Visitantes e serviços
               </span>
             </Link>
 
@@ -269,16 +269,7 @@ function DashboardMoradorLayout() {
               </span>
             </Link>
 
-            <Link
-              to="/dashboard/morador/servicos-apartamento"
-              style={{
-                ...styles.item,
-                ...(active("/dashboard/morador/servicos-apartamento") ? styles.active : {})
-              }}
-            >
-              <span style={styles.menuIcon}><FiTool /></span>
-              <span>Serviço no apartamento</span>
-            </Link>
+
 
             <Link
               to="/dashboard/morador/encomendas"

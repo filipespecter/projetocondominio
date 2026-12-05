@@ -1,3 +1,5 @@
+import AdminAlertService from "./AdminAlertService.js";
+import { validarAntecedencia } from "../utils/antecedencia.js";
 import prisma from "../config/prisma.js";
 import residentRepository from "../repositories/ResidentRepository.js";
 import serviceProviderRepository from "../repositories/ServiceProviderRepository.js";
@@ -93,7 +95,14 @@ class PrivateServiceRequestService {
     }
     const limite = new Date(today);
     limite.setUTCDate(limite.getUTCDate() + MAX_ADVANCE_DAYS);
-    if (scheduledDate > limite) throw new ApiError(`O serviço pode ser agendado com até ${MAX_ADVANCE_DAYS} dias de antecedência.`, 422);
+if (scheduledDate > limite) throw new ApiError(`O serviço pode ser agendado com até ${MAX_ADVANCE_DAYS} dias de antecedência.`, 422);
+    await validarAntecedencia({
+      condominiumId: user.condominiumId,
+      user,
+      date: scheduledDate,
+      hora: data.scheduledStartTime,
+      oQue: "pedir serviço no apartamento",
+    });
 
     const request = await prisma.privateServiceRequest.create({
       data: {
@@ -146,6 +155,17 @@ class PrivateServiceRequestService {
       },
       details: "Morador enviou solicitação de serviço particular para análise da gestão.",
       requestContext,
+    });
+
+    AdminAlertService.enviar(user.condominiumId, "servicoApartamento", {
+      titulo: "Pedido de serviço no apartamento",
+      linhas: [
+        ["Unidade", apartmentLabel],
+        ["Morador", user.name],
+        ["Prestador", data.providerName],
+        ["Serviço", data.serviceType],
+        ["Data", `${request.scheduledDate.toLocaleDateString("pt-BR", { timeZone: "UTC" })} às ${request.scheduledStartTime}`],
+      ],
     });
 
     return request;

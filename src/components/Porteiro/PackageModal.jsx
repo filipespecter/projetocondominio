@@ -1,6 +1,7 @@
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
 import { notify } from "../GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
+import PackagePickupModal from "./PackagePickupModal.jsx";
 import packageApi from "../../Services/packageApi.js";
 
 function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "", onClose }) {
@@ -10,7 +11,8 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
   const [descricao, setDescricao] = useState("");
   const [transportadora, setTransportadora] = useState("");
   const [rastreio, setRastreio] = useState("");
-  const [retiradoPor, setRetiradoPor] = useState("");
+  // Baixa da encomenda escolhida (cada card abre a retirada segura da própria encomenda).
+  const [baixa, setBaixa] = useState(null);
   const [abaAtiva, setAbaAtiva] = useState("pendentes");
   const [apartmentId, setApartmentId] = useState(null);
 
@@ -225,10 +227,7 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
     }
   }
 
-  function retirarEncomenda() {
-    notify(
-      "Use 'Dar baixa com QR Code' ou 'Dar baixa com Código do Cliente' na tela principal da portaria.", "info");
-  }
+
 
   function excluirEncomenda() {
     notify(
@@ -257,6 +256,18 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
 
   return (
     <div className="ic-modal-overlay" style={styles.overlay}>
+      {baixa && (
+        <PackagePickupModal
+          method={baixa.method}
+          expectedPackageId={baixa.id}
+          pendingPackages={[]}
+          onClose={() => setBaixa(null)}
+          onCompleted={async () => {
+            setBaixa(null);
+            await carregarEncomendas();
+          }}
+        />
+      )}
       <div style={styles.modal}>
         <div style={styles.hero}>
           <div>
@@ -513,18 +524,15 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
 
               {item.status === "pendente" && (
                 <div style={styles.withdrawBox}>
-                  <input
-                    placeholder="Nome de quem retirou"
-                    value={retiradoPor}
-                    onChange={(e) => setRetiradoPor(e.target.value)}
-                    style={styles.withdrawInput}
-                  />
-
-                  <button
-                    style={styles.success}
-                    onClick={retirarEncomenda}
-                  >
-                    Usar retirada segura
+                  <span style={styles.withdrawLabel}>Dar baixa:</span>
+                  <button type="button" style={styles.success} onClick={() => setBaixa({ id: item.id, method: "QR" })}>
+                    📷 QR Code
+                  </button>
+                  <button type="button" style={styles.success} onClick={() => setBaixa({ id: item.id, method: "CODE" })}>
+                    🔢 Código
+                  </button>
+                  <button type="button" style={styles.withdrawManual} onClick={() => setBaixa({ id: item.id, method: "MANUAL" })}>
+                    📝 Sem código
                   </button>
                 </div>
               )}
@@ -596,7 +604,7 @@ const styles = {
   },
 
   hero: {
-    background: "linear-gradient(135deg,#052e16,#14532d,#166534)",
+    background: "linear-gradient(135deg,var(--ic-primary-deepest),var(--ic-primary-dark),var(--ic-primary))",
     borderRadius: "28px",
     padding: "28px",
     color: "white",
@@ -717,7 +725,7 @@ const styles = {
 
   sectionTitle: {
     margin: 0,
-    color: "#14532d",
+    color: "var(--ic-primary-deep)",
     fontSize: "22px"
   },
 
@@ -728,8 +736,8 @@ const styles = {
   },
 
   sectionBadge: {
-    background: "#f0fdf4",
-    color: "#166534",
+    background: "var(--ic-primary-soft)",
+    color: "var(--ic-primary-dark)",
     padding: "9px 12px",
     borderRadius: "999px",
     fontSize: "12px",
@@ -773,7 +781,7 @@ const styles = {
 
   primary: {
     width: "100%",
-    background: "linear-gradient(135deg,#14532d,#16a34a)",
+    background: "linear-gradient(135deg,var(--ic-primary-dark),var(--ic-primary))",
     color: "white",
     border: "none",
     padding: "15px",
@@ -807,7 +815,7 @@ const styles = {
 
   tabActive: {
     background: "white",
-    color: "#14532d",
+    color: "var(--ic-primary-deep)",
     boxShadow: "0 8px 20px rgba(15,23,42,0.08)"
   },
 
@@ -918,14 +926,32 @@ const styles = {
   },
 
   withdrawBox: {
-    display: "grid",
-    gridTemplateColumns: "1fr auto",
-    gap: "12px",
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "10px",
     background: "#f9fafb",
     border: "1px solid #eef2f7",
     borderRadius: "18px",
     padding: "14px",
     marginTop: "12px"
+  },
+
+  withdrawLabel: {
+    fontWeight: 800,
+    color: "var(--ic-primary-deep)",
+    fontSize: "13px",
+    marginRight: "4px"
+  },
+
+  withdrawManual: {
+    border: "1px dashed var(--ic-primary)",
+    background: "#fff",
+    color: "var(--ic-primary-dark)",
+    padding: "12px 16px",
+    borderRadius: "14px",
+    cursor: "pointer",
+    fontWeight: "800"
   },
 
   withdrawInput: {
@@ -937,7 +963,7 @@ const styles = {
   },
 
   success: {
-    background: "linear-gradient(135deg,#14532d,#16a34a)",
+    background: "linear-gradient(135deg,var(--ic-primary-dark),var(--ic-primary))",
     color: "white",
     border: "none",
     padding: "13px 16px",
@@ -948,9 +974,9 @@ const styles = {
 
   retirada: {
     marginTop: "14px",
-    background: "#f0fdf4",
-    border: "1px solid #bbf7d0",
-    color: "#166534",
+    background: "var(--ic-primary-soft-3)",
+    border: "1px solid var(--ic-primary-border-soft)",
+    color: "var(--ic-primary-dark)",
     padding: "14px",
     borderRadius: "16px",
     fontSize: "14px"

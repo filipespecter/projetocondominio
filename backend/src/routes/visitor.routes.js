@@ -64,6 +64,18 @@ visitorRoutes.post(
   (req, res, next) => VisitorController.createInvitation(req, res, next)
 );
 
+visitorRoutes.get(
+  "/invitations/pending",
+  operationalRoles,
+  (req, res, next) => VisitorController.pendingInvitations(req, res, next)
+);
+
+visitorRoutes.post(
+  "/invitations/:id/manual-entry",
+  operationalRoles,
+  (req, res, next) => VisitorController.manualInvitationEntry(req, res, next)
+);
+
 visitorRoutes.post(
   "/invitations/validate",
   operationalRoles,

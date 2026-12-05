@@ -1,0 +1,5 @@
+.ic-vs { display: grid; gap: 0; }
+.ic-vs-tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 18px 24px 0; }
+.ic-vs-tab { border: 1px solid var(--ic-primary-border-soft, #e4daf3); background: #fff; color: var(--ic-primary-dark, #5b21b6); border-radius: 999px; padding: 10px 18px; font-weight: 800; font-size: 14px; cursor: pointer; }
+.ic-vs-tab-on { background: var(--ic-primary, #7c3aed); border-color: transparent; color: #fff; box-shadow: 0 10px 22px rgba(124, 58, 237, .22); }
+@media (max-width: 640px) { .ic-vs-tabs { padding: 12px 12px 0; } .ic-vs-tab { flex: 1 1 100%; text-align: center; } }

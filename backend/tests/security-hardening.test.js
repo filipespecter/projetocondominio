@@ -70,7 +70,7 @@ test("produção possui imagens multi-stage e proxy dedicado", async () => {
   const backendDocker = await projectSource("backend/Dockerfile.production");
   const compose = await projectSource("compose.production.yaml");
   assert.match(frontendDocker, /FROM\s+node:[^\n]+\s+AS\s+build/i);
-  assert.match(frontendDocker, /FROM\s+nginx:/i);
+  assert.match(frontendDocker, /FROM\s+(nginx|nginxinc\/nginx-unprivileged):/i);
   assert.match(backendDocker, /USER\s+infinity/i);
   assert.match(compose, /read_only:\s*true/);
 });

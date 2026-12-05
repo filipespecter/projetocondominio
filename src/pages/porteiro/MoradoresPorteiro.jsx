@@ -5,6 +5,7 @@ import residentApi from "../../Services/residentApi.js";
 import { mascaraTelefone } from "../../utils/mascaras.js";
 import { rotuloUnidade } from "../../utils/unidade.js";
 import { rotuloTipoMorador } from "../../utils/porteiro.js";
+import { situacaoIdade } from "../../utils/idade.js";
 
 function MoradoresPorteiro() {
 
@@ -351,6 +352,19 @@ function MoradoresPorteiro() {
                       <span style={styles.infoLabel}>Responsabilidade</span>
                       <strong>{item.perfilMorador}</strong>
                     </div>
+                    <div style={styles.infoItem}>
+                      <span style={styles.infoLabel}>Idade</span>
+                      {(() => {
+                        const situacao = situacaoIdade(item.birthDate);
+                        if (!situacao) return <strong>-</strong>;
+                        return (
+                          <strong>
+                            {situacao.texto}{" "}
+                            <span style={situacao.menor ? styles.seloMenor : styles.seloMaior}>{situacao.rotulo}</span>
+                          </strong>
+                        );
+                      })()}
+                    </div>
                     <div style={{ ...styles.infoItem, minWidth: 0 }}>
                       <span style={styles.infoLabel}>E-mail</span>
                       <strong style={{ overflowWrap: "anywhere" }}>{item.email || "-"}</strong>
@@ -376,6 +390,8 @@ function MoradoresPorteiro() {
 }
 
 const styles = {
+  seloMenor: { display: "inline-block", marginLeft: 6, padding: "2px 8px", borderRadius: 999, background: "#fff4e5", color: "#9a5b00", fontSize: 11, fontWeight: 900 },
+  seloMaior: { display: "inline-block", marginLeft: 6, padding: "2px 8px", borderRadius: 999, background: "var(--ic-primary-soft, #f1e9ff)", color: "var(--ic-primary-dark, #5b21b6)", fontSize: 11, fontWeight: 900 },
 
   container: {
     width: "100%",

@@ -280,6 +280,24 @@ class VisitorController {
     }
   }
 
+  async pendingInvitations(req, res, next) {
+    try {
+      const data = await VisitorService.pendingInvitations(req.user.condominiumId, req.user, req.query);
+      return res.json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async manualInvitationEntry(req, res, next) {
+    try {
+      const data = await VisitorService.manualInvitationEntry(req.user.condominiumId, req.params.id, req.body, req.user, requestContext(req));
+      return res.json({ success: true, message: "Entrada sem código registrada.", data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async validateInvitation(req, res, next) {
     try {
       const data = await VisitorService.validateInvitation(

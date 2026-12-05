@@ -1,3 +1,5 @@
+import AdminAlertService from "./AdminAlertService.js";
+import { validarAntecedencia } from "../utils/antecedencia.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
 import NotificationService from "./NotificationService.js";
@@ -630,6 +632,14 @@ class ReservationService extends BaseService {
 
     this.validateResidentAdvance(reservationDate, authenticatedUser);
 
+    await validarAntecedencia({
+      condominiumId,
+      user: authenticatedUser,
+      date: reservationDate,
+      hora: startTime,
+      oQue: "reservar áreas comuns",
+    });
+
     const guestsCount =
       this.normalizeGuestsCount(
         data.guestsCount
@@ -704,6 +714,18 @@ class ReservationService extends BaseService {
       details:
         "Solicitação de reserva criada.",
       requestContext,
+    });
+
+    AdminAlertService.enviar(condominiumId, "reservaCriada", {
+      titulo: "Nova reserva de área comum",
+      linhas: [
+        ["Área", commonArea.name],
+        ["Data", `${reservationDate.toLocaleDateString("pt-BR", { timeZone: "UTC" })} das ${startTime} às ${endTime}`],
+        ["Morador", authenticatedUser.name],
+        ["Unidade", resident.apartment ? `${resident.apartment.block} - ${resident.apartment.number}` : ""],
+        ["Convidados", guestsCount ? String(guestsCount) : ""],
+        ["Finalidade", this.normalizeOptionalText(data.purpose) ?? ""],
+      ],
     });
 
     return reservation;
@@ -1399,6 +1421,17 @@ class ReservationService extends BaseService {
         "Reserva não encontrada.",
         404
       );
+    }
+
+    if (authenticatedUser?.role === "RESIDENT") {
+      AdminAlertService.enviar(condominiumId, "reservaCancelada", {
+        titulo: "Reserva cancelada pelo morador",
+        linhas: [
+          ["Área", before.commonArea?.name ?? ""],
+          ["Data", `${new Date(before.reservationDate).toLocaleDateString("pt-BR", { timeZone: "UTC" })} das ${before.startTime} às ${before.endTime}`],
+          ["Morador", authenticatedUser.name],
+        ],
+      });
     }
 
     await NotificationService

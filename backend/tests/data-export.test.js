@@ -14,8 +14,8 @@ const sindico = { id: "u1", name: "Síndico", role: "CONDOMINIUM_ADMIN", condomi
 const horasAtras = (h) => new Date(Date.now() - h * 3600 * 1000);
 
 test("períodos, tipos e validações", () => {
-  assert.deepEqual(PERIODOS_EXPORTACAO.map((p) => p.id), ["24h", "3d", "7d", "30d", "90d"]);
-  assert.equal(MODULOS_EXPORTACAO.length, 10);
+  assert.deepEqual(PERIODOS_EXPORTACAO.map((p) => p.id), ["24h", "3d", "7d", "30d", "90d", "180d"]);
+  assert.equal(MODULOS_EXPORTACAO.length, 11);
   assert.throws(() => lerPeriodo("1ano"), /período válido/);
   assert.throws(() => lerModulos([]), /pelo menos um/);
   assert.throws(() => lerModulos(["senhas"]), /inválido/);

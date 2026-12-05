@@ -168,10 +168,10 @@ export default function ApartmentGrid({ onRefresh }) {
 
     return {
       texto: "Operação normal",
-      cor: "#166534",
-      fundo: "#f0fdf4",
-      borda: "#bbf7d0",
-      destaque: "#16a34a"
+      cor: "var(--ic-primary-dark)",
+      fundo: "var(--ic-primary-soft-3)",
+      borda: "var(--ic-primary-border-soft)",
+      destaque: "var(--ic-primary)"
     };
   }
 
@@ -467,7 +467,7 @@ const styles = {
 
   panelTitle: {
     margin: 0,
-    color: "#14532d",
+    color: "var(--ic-primary-deep)",
     fontSize: "22px"
   },
 
@@ -647,7 +647,7 @@ const styles = {
     width: "38px",
     height: "38px",
     borderRadius: "14px",
-    background: "#dcfce7",
+    background: "var(--ic-primary-soft)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center"
@@ -706,7 +706,7 @@ const styles = {
     width: "32px",
     height: "32px",
     borderRadius: "12px",
-    background: "#dcfce7",
+    background: "var(--ic-primary-soft)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center"
@@ -740,20 +740,20 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    color: "#14532d",
+    color: "var(--ic-primary-deep)",
     fontWeight: "900",
     fontSize: "13px"
   },
 
   footerText: {
-    color: "#14532d"
+    color: "var(--ic-primary-deep)"
   },
 
   arrow: {
     width: "30px",
     height: "30px",
     borderRadius: "12px",
-    background: "#dcfce7",
+    background: "var(--ic-primary-soft)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center"

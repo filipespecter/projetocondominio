@@ -20,7 +20,7 @@ services:
     build: { context: ., dockerfile: Dockerfile.production }
     restart: unless-stopped
     read_only: true
-    tmpfs: ["/var/cache/nginx:uid=101,gid=101,mode=0700", "/var/run:uid=101,gid=101,mode=0700"]
+    tmpfs: ["/tmp:uid=101,gid=101,mode=0700", "/var/cache/nginx:uid=101,gid=101,mode=0700", "/var/run:uid=101,gid=101,mode=0700"]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     ports: ["127.0.0.1:8080:8080"]

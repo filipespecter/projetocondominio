@@ -24,6 +24,7 @@ export const PERIODOS_EXPORTACAO = [
   { id: "7d", nome: "Última semana", ms: 7 * DIA },
   { id: "30d", nome: "Último mês", ms: 30 * DIA },
   { id: "90d", nome: "Último trimestre", ms: 90 * DIA },
+  { id: "180d", nome: "Últimos 6 meses", ms: 180 * DIA },
 ];
 
 const TXT = {
@@ -38,6 +39,8 @@ const TXT = {
   tipoFornecedor: { COMPANY: "Empresa", INDIVIDUAL: "Pessoa física", FREELANCER: "Autônomo" },
   contrato: { ACTIVE: "Ativo", EXPIRES_SOON: "Vence em breve", EXPIRED: "Vencido", CLOSED: "Encerrado", CANCELED: "Cancelado" },
   tipoContrato: { CONTRACT: "Contrato", ONE_OFF_SERVICE: "Serviço avulso" },
+  encomenda: { EXPECTED: "Aguardando chegada", RECEIVED: "Na portaria", DELIVERED: "Retirada", CANCELED: "Cancelada" },
+  formaRetirada: { QR: "QR Code", CODE: "Código", MANUAL: "Sem código" },
 };
 
 const sim = (v) => (v ? "Sim" : "Não");
@@ -46,6 +49,15 @@ const dataHora = (d) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: FUS
 const data = (d) => (d ? new Date(d).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "");
 const reais = (centavos) => (centavos == null ? "" : Math.round(centavos) / 100);
 const apto = (a) => (a ? `${a.block} - ${a.number}` : "");
+const idade = (nascimento) => {
+  if (!nascimento) return "";
+  const n = new Date(nascimento);
+  const hoje = new Date();
+  let anos = hoje.getUTCFullYear() - n.getUTCFullYear();
+  const m = hoje.getUTCMonth() - n.getUTCMonth();
+  if (m < 0 || (m === 0 && hoje.getUTCDate() < n.getUTCDate())) anos -= 1;
+  return anos;
+};
 
 function movimento(r, desde) {
   if (r.deletedAt && r.deletedAt >= desde) return "Excluído";
@@ -77,8 +89,8 @@ export const MODULOS_EXPORTACAO = [
     nome: "Moradores",
     modelo: "resident",
     incluir: { user: { select: { name: true, username: true, email: true, phone: true, status: true } }, apartment: { select: { block: true, number: true } } },
-    colunas: ["Nome", "Usuário", "E-mail", "Telefone", "Apartamento", "Tipo", "Responsável", "Segundo responsável", "Acesso"],
-    linha: (r) => [r.user?.name ?? "", r.user?.username ?? "", r.user?.email ?? "", r.user?.phone ?? "", apto(r.apartment), t(TXT.morador, r.residentType), sim(r.isPrimary), sim(r.isSecondary), t(TXT.usuario, r.user?.status)],
+    colunas: ["Nome", "Usuário", "E-mail", "Telefone", "Apartamento", "Tipo", "Nascimento", "Idade", "Responsável", "Segundo responsável", "Acesso"],
+    linha: (r) => [r.user?.name ?? "", r.user?.username ?? "", r.user?.email ?? "", r.user?.phone ?? "", apto(r.apartment), t(TXT.morador, r.residentType), data(r.birthDate), idade(r.birthDate), sim(r.isPrimary), sim(r.isSecondary), t(TXT.usuario, r.user?.status)],
   },
   {
     id: "porteiros",
@@ -127,6 +139,18 @@ export const MODULOS_EXPORTACAO = [
     linha: (r) => [r.supplier?.tradeName || r.supplier?.legalName || "", t(TXT.tipoContrato, r.contractKind), r.serviceType, r.reference ?? "", r.description, reais(r.valueInCents), data(r.startDate), data(r.endDate), sim(r.autoRenew), t(TXT.contrato, r.status), sim(r.documentFilePath)],
   },
   {
+    id: "encomendas",
+    nome: "Encomendas",
+    modelo: "package",
+    incluir: { apartment: { select: { block: true, number: true } }, receivedBy: { select: { name: true } }, deliveredBy: { select: { name: true } } },
+    colunas: ["Unidade", "Descrição", "Tipo", "Transportadora", "Rastreio", "Situação", "Recebida em", "Recebida por", "Retirada em", "Forma de retirada", "Retirado por", "Baixa feita por", "Motivo (sem código)"],
+    linha: (r) => [
+      apto(r.apartment), r.description ?? "", r.type ?? "", r.carrier ?? "", r.trackingCode ?? "",
+      t(TXT.encomenda, r.status), dataHora(r.receivedAt), r.receivedBy?.name ?? "", dataHora(r.deliveredAt),
+      t(TXT.formaRetirada, r.pickupMethod), r.withdrawnBy ?? "", r.deliveredBy?.name ?? "", r.pickupReason ?? "",
+    ],
+  },
+  {
     id: "despesas",
     nome: "Despesas",
     modelo: "expense",
@@ -144,7 +168,7 @@ function garantirSindicoMestre(user) {
 
 export function lerPeriodo(id) {
   const periodo = PERIODOS_EXPORTACAO.find((p) => p.id === id);
-  if (!periodo) throw new ApiError("Escolha um período válido: 24 horas, 3 dias, 1 semana, 1 mês ou 3 meses.", 422);
+  if (!periodo) throw new ApiError("Escolha um período válido: 24 horas, 3 dias, 1 semana, 1 mês, 3 meses ou 6 meses.", 422);
   return periodo;
 }
 

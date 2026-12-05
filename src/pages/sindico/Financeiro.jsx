@@ -1,4 +1,5 @@
 import { Link,useLocation } from "react-router-dom";
+import { visualizarArquivo } from "../../components/FileViewer.jsx";
 import CondominiumRequests from "../../components/CondominiumRequests.jsx";
 import "./GestaoVisual.css";
 import { currentReportIdentity } from "../../utils/reportIdentity.js";
@@ -42,7 +43,7 @@ function Despesas(){
   async function saveExpense(e){e.preventDefault(); const amount=Number(String(form.amount).replace(/\./g,"").replace(",",".")); const payload={...form,amountInCents:Math.round(amount*100),expenseDate:`${form.expenseDate}T12:00:00.000Z`}; delete payload.amount; setModalError(""); try{ if(editing) await expenseApi.update(editing.id,payload); else await expenseApi.create(payload); setExpenseModal(false);setNotice({type:"ok",text:editing?"Despesa atualizada.":"Despesa cadastrada."}); await load();}catch(err){setModalError(err.message)}}
   async function addCategory(e){e.preventDefault();setModalError("");try{await expenseApi.createCategory({name:categoryName});setCategoryName("");await load();}catch(err){setModalError(err.message)}}
   async function toggleCategory(c){setModalError("");try{await expenseApi.updateCategory(c.id,{active:!c.active});await load();}catch(e){setModalError(e.message)}}
-  async function viewReceipt(id){try{const r=await expenseApi.receipt(id); if(r?.dataUrl){const w=window.open(); if(w){w.document.write(`<img src="${r.dataUrl}" style="max-width:100%;height:auto;display:block;margin:auto" alt="Comprovante"/>`);}}}catch(e){setNotice({type:"error",text:e.message})}}
+  async function viewReceipt(id){try{const r=await expenseApi.receipt(id); if(r?.dataUrl){visualizarArquivo(r.dataUrl,r.fileName||"comprovante");}}catch(e){setNotice({type:"error",text:e.message})}}
   async function removeExpense(){if(!deleteTarget)return;setModalError("");try{await expenseApi.remove(deleteTarget.id);setDeleteTarget(null);setNotice({type:"ok",text:"Despesa excluída."});await load();}catch(e){setModalError(e.message)}}
   async function exportPdf(){
     let identity;try{identity=await currentReportIdentity();}catch(e){setNotice({type:"error",text:e.message});return;}

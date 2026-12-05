@@ -287,3 +287,21 @@ table { max-width: 100%; }
  :where(.app-dashboard-content,.platform-main) h2{font-size:clamp(1.1rem,5vw,1.55rem)!important;line-height:1.2}
  :where(.app-dashboard-content,.platform-main) button{white-space:normal}
 }
+
+/* Caixas de marcar e opções no roxo do sistema (antes ficavam no azul do navegador). */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"],
+progress {
+  accent-color: var(--ic-primary);
+}
+
+.ic-aviso-antecedencia {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ic-primary-soft-3, #f6f1ff);
+  border: 1px solid var(--ic-primary-border-soft, #e4daf3);
+  color: var(--ic-primary-deep, #3b0764);
+  font-size: 13.5px;
+}

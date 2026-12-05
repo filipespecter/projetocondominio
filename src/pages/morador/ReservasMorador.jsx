@@ -10,6 +10,7 @@ import {
 } from "../../Services/authApi.js";
 
 import reservationApi from "../../Services/reservationApi.js";
+import AvisoAntecedencia from "../../components/Morador/AvisoAntecedencia.jsx";
 import commonAreaApi from "../../Services/commonAreaApi.js";
 
 function ReservasMorador() {
@@ -549,10 +550,12 @@ function ReservasMorador() {
               </p>
             </div>
 
-            <span style={styles.sectionBadge}>
+<span style={styles.sectionBadge}>
               Solicitação
             </span>
           </div>
+
+          <AvisoAntecedencia oQue="reservar áreas comuns" />
 
           <label style={styles.label}>
             Área comum

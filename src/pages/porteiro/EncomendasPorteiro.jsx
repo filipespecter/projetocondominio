@@ -367,7 +367,7 @@ function EncomendasPorteiro() {
           </div>
 
           <span style={styles.sectionBadge}>
-            🔐 QR + código
+🔐 QR, código ou sem código
           </span>
         </div>
 
@@ -428,11 +428,44 @@ function EncomendasPorteiro() {
 
             <button
               style={styles.confirmButton}
-              onClick={() =>
+onClick={() =>
                 setPickupMethod("CODE")
               }
             >
               Digitar código
+            </button>
+          </div>
+
+          <div style={styles.expectedCard}>
+            <div style={styles.expectedTop}>
+              <div>
+                <span style={styles.expectedBadge}>
+                  Opção 3
+                </span>
+
+                <h3 style={styles.expectedType}>
+                  📝 Dar baixa sem código
+                </h3>
+              </div>
+
+              <div style={styles.expectedIcon}>
+                📝
+              </div>
+            </div>
+
+            <p style={styles.expectedDescription}>
+              Quando o morador estiver sem o QR ou o código. Informe quem
+              está retirando e o motivo; a baixa fica registrada no histórico
+              e no relatório do síndico.
+            </p>
+
+            <button
+              style={styles.confirmButton}
+              onClick={() =>
+                setPickupMethod("MANUAL")
+              }
+            >
+              Dar baixa sem código
             </button>
           </div>
         </div>
@@ -461,7 +494,8 @@ function EncomendasPorteiro() {
 
       {pickupMethod && (
         <PackagePickupModal
-          method={pickupMethod}
+method={pickupMethod}
+          pendingPackages={encomendas.filter((e) => e.status === "Recebido")}
           onClose={() =>
             setPickupMethod(null)
           }
@@ -764,6 +798,8 @@ const styles = {
 
   expectedCard: {
     minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
     background: "#fbfaff",
     borderRadius: "22px",
     padding: "22px",
@@ -822,6 +858,8 @@ const styles = {
 
   confirmButton: {
     width: "100%",
+    // Fica sempre no rodapé do card, alinhado com os vizinhos.
+    marginTop: "auto",
     background:
       "linear-gradient(135deg,var(--ic-primary-strong),var(--ic-primary-light))",
     color: "white",

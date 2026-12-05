@@ -36,3 +36,14 @@
 @media(max-width:740px){.ic-pkg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-pkg-search{grid-column:1/-1}.ic-pkg-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ic-pkg-table,.ic-pkg-table tbody,.ic-pkg-table tr,.ic-pkg-table td{display:block}.ic-pkg-table tr{padding:9px}.ic-pkg-table tr+tr{border-top:1px solid var(--pkg-line)}.ic-pkg-table tr+tr td{border:0}.ic-pkg-table td{display:grid;grid-template-columns:minmax(68px,24%) minmax(0,1fr);align-items:start;gap:6px;padding:5px}.ic-pkg-table td::before{content:attr(data-label);color:#572486;font-weight:700;grid-column:1;grid-row:1 / span 4}}
 @media(max-width:480px){.ic-pkg-unit-grid,.ic-pkg-filters{grid-template-columns:minmax(0,1fr)}.ic-pkg-actions button{flex:1}.ic-pkg-actions{width:100%}.ic-pkg-metrics{gap:6px}.ic-pkg-metrics span{padding:6px 9px;font-size:.85rem}.ic-apartment-reference .ic-apartment-reference-hero{padding:12px!important}}
 .ic-pkg-table td[data-label="Aviso"] svg{color:#6723a4;vertical-align:-2px}.ic-pkg-table td[data-label="Aviso"] .ic-pkg-failed svg{color:inherit}.ic-pkg-row-actions .ic-package-messaging>button{display:inline-flex;align-items:center;gap:6px}.ic-pkg-action-menu small{flex:0 0 100%}.ic-pkg-closure summary svg{vertical-align:-4px;margin-right:5px;color:#6723a4}
+
+/* Retiradas sem código (filtro do síndico) */
+.ic-nocode{display:grid;gap:14px}
+.ic-nocode-top{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:14px 16px;border:1px solid #f5d19a;background:#fffaf2;border-radius:16px}
+.ic-nocode-top>div{flex:1;min-width:220px}
+.ic-nocode-top h2{margin:0;font-size:18px;color:#7a4a00}
+.ic-nocode-top p{margin:4px 0 0;color:#6b5a3a;font-size:13.5px}
+.ic-nocode-top label{display:grid;gap:4px;font-weight:700;font-size:13px;color:#3f3552}
+.ic-nocode-top input{padding:9px 10px;border:1px solid #e4d6bd;border-radius:10px;font:inherit}
+.ic-nocode-top button{border:1px solid #e4d6bd;background:#fff;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;color:#7a4a00}
+.ic-nocode td small{display:block;color:#6b6079;font-size:12px;margin-top:2px}

@@ -2,6 +2,7 @@ import prisma from "../config/prisma.js";
 import PackageCredentialService from "./PackageCredentialService.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
+import AdminAlertService from "./AdminAlertService.js";
 import NotificationService from "./NotificationService.js";
 
 import packageRepository from "../repositories/PackageRepository.js";
@@ -426,30 +427,11 @@ class PackageService extends BaseService {
     return { dataUrl, mimeType: record.deliveryProofMimeType };
   }
 
-  async confirmPickup(
-    id,
-    condominiumId,
-    data,
-    authenticatedUser,
-    requestContext = null
-  ) {
-    const validated =
-      await this
-        .validatePickupCredential(
-          condominiumId,
-          data.method,
-          data.value
-        );
-
-    if (
-      validated.package.id !== id
-    ) {
-      throw new ApiError(
-        "A credencial informada não pertence a esta encomenda.",
-        409
-      );
-    }
-
+  /**
+   * Identifica quem está retirando: principal, dependente cadastrado ou outra
+   * pessoa (com nome, documento, bloco e apartamento). Usado pelas três opções.
+   */
+  resolvePickupPerson(residents, data) {
     let pickupPersonType;
     let pickupResidentId = null;
     let withdrawnBy;
@@ -459,7 +441,7 @@ class PackageService extends BaseService {
 
     if (data.isPrimary) {
       const primary =
-        validated.residents.find(
+        residents.find(
           (resident) =>
             resident.isPrimary
         );
@@ -483,7 +465,7 @@ class PackageService extends BaseService {
       data.pickupResidentId
     ) {
       const dependent =
-        validated.residents.find(
+        residents.find(
           (resident) =>
             resident.id ===
               data.pickupResidentId &&
@@ -554,6 +536,148 @@ class PackageService extends BaseService {
           data.withdrawnResidentApartment
         );
     }
+
+    return {
+      pickupPersonType,
+      pickupResidentId,
+      withdrawnBy,
+      withdrawnDocument,
+      withdrawnResidentBlock,
+      withdrawnResidentApartment,
+    };
+  }
+
+  /**
+   * Opção 3: dados para retirar uma encomenda sem QR/código.
+   * Devolve a encomenda e os moradores ativos do apartamento.
+   */
+  async manualPickupInfo(id, condominiumId) {
+    const packageRecord = await packageRepository.findById(id, condominiumId);
+    if (!packageRecord) throw new ApiError("Encomenda não encontrada.", 404);
+    if (packageRecord.status !== "RECEIVED") {
+      throw new ApiError("Só é possível dar baixa em encomendas que estão na portaria aguardando retirada.", 409);
+    }
+    const residents = await residentRepository.findByApartment(packageRecord.apartmentId, condominiumId);
+    return {
+      package: packageRecord,
+      residents: residents
+        .filter((resident) => resident.user?.status === "ACTIVE")
+        .map((resident) => ({
+          id: resident.id,
+          name: resident.user?.name ?? "",
+          document: resident.user?.document ?? null,
+          residentType: resident.residentType,
+          isPrimary: resident.isPrimary,
+          apartmentId: resident.apartmentId,
+        })),
+    };
+  }
+
+  /**
+   * Opção 3: confirma a retirada sem QR/código. Exige quem retirou e o motivo,
+   * e deixa registrado na auditoria (síndico) e no histórico da portaria.
+   */
+  async confirmManualPickup(id, condominiumId, data, authenticatedUser, requestContext = null) {
+    const info = await this.manualPickupInfo(id, condominiumId);
+    const pessoa = this.resolvePickupPerson(info.residents, data);
+    const motivo = String(data.reason ?? "").trim();
+    if (motivo.length < 5) throw new ApiError("Descreva o motivo da retirada sem código.", 422);
+
+    const deliveryProof = await saveImageDataUrl(data.deliveryProofImageDataUrl, "package-proofs");
+
+    const updated = await packageRepository.confirmManualPickup(id, condominiumId, {
+      deliveredByUserId: authenticatedUser.id,
+      ...pessoa,
+      pickupReason: motivo.slice(0, 400),
+      deliveryProofFilePath: deliveryProof?.filePath ?? null,
+      deliveryProofMimeType: deliveryProof?.mimeType ?? null,
+    });
+
+    if (!updated) {
+      throw new ApiError("A encomenda já foi retirada ou mudou de situação. Atualize a tela.", 409);
+    }
+
+    await prisma.packagePickupSecret.deleteMany({ where: { packageId: id, condominiumId } });
+
+    const recipients = await this.getApartmentRecipients(updated.apartmentId, condominiumId);
+    await Promise.all(
+      recipients.map((resident) =>
+        NotificationService.notifyPackageDelivered({
+          condominiumId,
+          recipientUserId: resident.userId,
+          packageId: updated.id,
+          withdrawnBy: pessoa.withdrawnBy,
+          deliveredAt: updated.deliveredAt,
+          apartmentLabel: `${updated.apartment.block} - ${updated.apartment.number}`,
+        })
+      )
+    );
+
+    const detalhes = `Retirada SEM CÓDIGO confirmada por ${authenticatedUser?.name ?? "operador"}. Retirado por ${pessoa.withdrawnBy}${pessoa.withdrawnDocument ? ` (doc. ${pessoa.withdrawnDocument})` : ""}. Motivo: ${motivo}`;
+    await AuditLogService.createLog({
+      condominiumId,
+      userId: authenticatedUser?.id ?? null,
+      userName: authenticatedUser?.name ?? null,
+      userRole: authenticatedUser?.role ?? null,
+      supportSessionId: requestContext?.supportSessionId ?? null,
+      action: "PICKUP_NO_CODE",
+      module: "PACKAGE",
+      referenceId: updated.id,
+      requestId: requestContext?.requestId ?? null,
+      ipAddress: requestContext?.ipAddress ?? null,
+      userAgent: requestContext?.userAgent ?? null,
+      beforeData: info.package,
+      afterData: updated,
+      details: detalhes,
+    });
+
+    AdminAlertService.enviar(condominiumId, "retiradaSemCodigo", {
+      titulo: "Encomenda retirada sem código",
+      linhas: [
+        ["Unidade", `${updated.apartment?.block ?? ""} - ${updated.apartment?.number ?? ""}`],
+        ["Encomenda", updated.description || updated.type],
+        ["Retirado por", `${pessoa.withdrawnBy}${pessoa.withdrawnDocument ? ` (doc. ${pessoa.withdrawnDocument})` : ""}`],
+        ["Baixa feita por", authenticatedUser?.name ?? "operador"],
+        ["Motivo", motivo],
+      ],
+    });
+
+
+    return updated;
+  }
+
+  async confirmPickup(
+    id,
+    condominiumId,
+    data,
+    authenticatedUser,
+    requestContext = null
+  ) {
+    const validated =
+      await this
+        .validatePickupCredential(
+          condominiumId,
+          data.method,
+          data.value
+        );
+
+    if (
+      validated.package.id !== id
+    ) {
+      throw new ApiError(
+        "A credencial informada não pertence a esta encomenda.",
+        409
+      );
+    }
+
+    const {
+      pickupPersonType,
+      pickupResidentId,
+      withdrawnBy,
+      withdrawnDocument,
+      withdrawnResidentBlock,
+      withdrawnResidentApartment,
+    } = this.resolvePickupPerson(validated.residents, data);
 
     const before =
       validated.package;

@@ -567,7 +567,7 @@ const styles = {
   hero: {
     minWidth: 0,
     background:
-      "linear-gradient(135deg,#02140b,var(--ic-primary-dark) 55%,#15803d)",
+      "linear-gradient(135deg,var(--ic-primary-deepest),var(--ic-primary-dark) 55%,var(--ic-primary))",
     borderRadius: "36px",
     padding: "34px",
     color: "white",

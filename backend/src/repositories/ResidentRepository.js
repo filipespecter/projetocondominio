@@ -281,6 +281,8 @@ class ResidentRepository extends BaseRepository {
         whatsappOptIn: data.whatsappOptIn === true,
         residentType:
           data.residentType ?? "OWNER",
+        birthDate:
+          data.birthDate ? new Date(`${data.birthDate}T00:00:00Z`) : null,
         isPrimary:
           data.isPrimary ?? false,
         isSecondary: data.isSecondary===true,
@@ -326,6 +328,10 @@ class ResidentRepository extends BaseRepository {
     ) {
       updateData.residentType =
         data.residentType;
+    }
+
+    if (data.birthDate !== undefined) {
+      updateData.birthDate = data.birthDate ? new Date(`${data.birthDate}T00:00:00Z`) : null;
     }
 
     if(data.isSecondary!==undefined) updateData.isSecondary=data.isSecondary;

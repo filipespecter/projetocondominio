@@ -1,3 +1,4 @@
+import AdminAlertService from "./AdminAlertService.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
 import NotificationService from "./NotificationService.js";
@@ -676,6 +677,25 @@ class OccurrenceService extends BaseService {
         "Ocorrência registrada.",
       requestContext,
     });
+
+    {
+      const tipos = { OCCURRENCE: "Ocorrência", COMPLAINT: "Reclamação", SUGGESTION: "Sugestão", REQUEST: "Solicitação" };
+      const doMorador = authenticatedUser?.role === "RESIDENT";
+      const evento = doMorador ? "sugestao" : authenticatedUser?.role === "DOORMAN" ? "ocorrencia" : null;
+      if (evento) {
+        AdminAlertService.enviar(condominiumId, evento, {
+          titulo: doMorador ? `${tipos[occurrence.type] ?? "Mensagem"} de morador` : "Ocorrência registrada pela portaria",
+          linhas: [
+            ["Tipo", tipos[occurrence.type] ?? occurrence.type],
+            ["Título", occurrence.title],
+            ["Categoria", occurrence.category],
+            ["Prioridade", { LOW: "Baixa", MEDIUM: "Média", HIGH: "Alta", URGENT: "Urgente" }[occurrence.priority] ?? occurrence.priority],
+            ["Registrado por", authenticatedUser?.name ?? ""],
+            ["Descrição", String(occurrence.description ?? "").slice(0, 600)],
+          ],
+        });
+      }
+    }
 
     return occurrence;
   }

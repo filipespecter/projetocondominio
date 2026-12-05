@@ -159,6 +159,30 @@ class PackageController {
     }
   }
 
+  async manualPickupInfo(req, res, next) {
+    try {
+      const data = await PackageService.manualPickupInfo(req.params.id, req.user.condominiumId);
+      return res.json({ success: true, data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async confirmManualPickup(req, res, next) {
+    try {
+      const data = await PackageService.confirmManualPickup(
+        req.params.id,
+        req.user.condominiumId,
+        req.body,
+        req.user,
+        requestContext(req)
+      );
+      return res.json({ success: true, message: "Retirada sem código registrada.", data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async deliveryProof(req, res, next) {
     try {
       const data = await PackageService.getDeliveryProof(req.params.id, req.user.condominiumId);

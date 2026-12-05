@@ -1,3 +1,4 @@
+import VisitaSemCodigoModal from "../../components/Porteiro/VisitaSemCodigoModal.jsx";
 import { useEffect, useState } from "react";
 import { notify } from "../../components/GlobalDialogs.jsx";
 import authApi from "../../Services/authApi.js";
@@ -114,6 +115,8 @@ function VisitantesPorteiro() {
           : "",
     };
   }
+
+  const [semCodigoAberto, setSemCodigoAberto] = useState(false);
 
   async function carregarDados() {
     try {
@@ -568,16 +571,28 @@ function VisitantesPorteiro() {
 
             <button
               type="button"
-              style={{ ...styles.gray, padding: "15px", borderRadius: "16px", fontWeight: "800" }}
+style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-primary-dark)", border: "1px solid var(--ic-primary-border-soft)", padding: "15px", borderRadius: "16px", fontWeight: "800" }}
               onClick={() => {
                 setQrMensagem(null);
                 setQrCameraAtiva((value) => !value);
               }}
             >
-              {qrCameraAtiva ? "Fechar câmera" : "Ler pela câmera"}
+{qrCameraAtiva ? "Fechar câmera" : "Ler pela câmera"}
+            </button>
+
+            <button
+              type="button"
+              style={{ ...styles.gray, background: "#fff", color: "var(--ic-primary-dark)", border: "1px dashed var(--ic-primary)", padding: "15px", borderRadius: "16px", fontWeight: "800" }}
+              onClick={() => setSemCodigoAberto(true)}
+            >
+              📝 Entrada sem código
             </button>
           </div>
         </div>
+
+        {semCodigoAberto && (
+          <VisitaSemCodigoModal onClose={() => setSemCodigoAberto(false)} onCompleted={carregarDados} />
+        )}
 
         {qrCameraAtiva && (
           <div style={{ marginTop: "16px" }}>

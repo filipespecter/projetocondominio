@@ -390,6 +390,43 @@ export const confirmPickupSchema =
     })
     .strict();
 
+/**
+ * Retirada sem QR/código (opção 3): exige a pessoa que retira e o motivo.
+ */
+export const manualPickupSchema =
+  z
+    .object({
+      isPrimary:
+        z.boolean(),
+
+      pickupResidentId:
+        uuidSchema
+          .optional()
+          .nullable(),
+
+      withdrawnBy:
+        optionalText(150, "O nome de quem retirou"),
+
+      withdrawnDocument:
+        optionalText(30, "O documento"),
+
+      withdrawnResidentBlock:
+        optionalText(50, "O bloco"),
+
+      withdrawnResidentApartment:
+        optionalText(50, "O apartamento"),
+
+      deliveryProofImageDataUrl:
+        z.string().max(1200000).optional().nullable(),
+
+      reason: z
+        .string({ error: "Informe o motivo da retirada sem código." })
+        .trim()
+        .min(5, "Descreva o motivo da retirada sem código (mínimo de 5 caracteres).")
+        .max(400, "O motivo deve possuir no máximo 400 caracteres."),
+    })
+    .strict();
+
 export const cancelPackageSchema =
   z
     .object({
@@ -474,6 +511,11 @@ export const validateConfirmPickup =
     confirmPickupSchema
   );
 
+export const validateManualPickup =
+  validateBody(
+    manualPickupSchema
+  );
+
 export const validateCancelPackage =
   validateBody(
     cancelPackageSchema
@@ -503,6 +545,7 @@ export default {
   pickupCredentialSchema,
   validatePickupSchema,
   confirmPickupSchema,
+  manualPickupSchema,
   cancelPackageSchema,
   packageIdParamsSchema,
   packageResidentParamsSchema,
@@ -514,6 +557,7 @@ export default {
   validatePickupCredentialRequest,
   validatePickup,
   validateConfirmPickup,
+  validateManualPickup,
   validateCancelPackage,
   validatePackageId,
   validatePackageResidentId,

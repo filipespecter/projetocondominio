@@ -239,6 +239,20 @@ const documentSchema = z
   );
 
 /**
+ * Data de nascimento (AAAA-MM-DD). Não pode ser futura nem absurda.
+ */
+const birthDateSchema = z
+  .string({ error: "Informe a data de nascimento." })
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data de nascimento.")
+  .refine((value) => {
+    const data = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === value;
+  }, "Data de nascimento inválida.")
+  .refine((value) => value <= new Date().toISOString().slice(0, 10), "A data de nascimento não pode ser no futuro.")
+  .refine((value) => value >= "1900-01-01", "Data de nascimento inválida.");
+
+/**
  * Senha inicial do morador.
  */
 const passwordSchema = z
@@ -259,6 +273,8 @@ export const createResidentSchema = z
   .object({
     apartmentId:
       uuidSchema,
+    birthDate:
+      birthDateSchema,
 
     name:
       nameSchema,
@@ -348,6 +364,8 @@ export const updateResidentSchema = z
   .object({
     apartmentId:
       uuidSchema.optional(),
+    birthDate:
+      birthDateSchema.optional(),
 
     name:
       nameSchema.optional(),

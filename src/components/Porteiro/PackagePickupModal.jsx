@@ -1,19 +1,25 @@
 import {
+  useEffect,
   useMemo,
   useState,
 } from "react";
 
 import packageApi from "../../Services/packageApi.js";
-import { notify } from "../GlobalDialogs.jsx";
+import { confirmDialog, notify } from "../GlobalDialogs.jsx";
 import QrCameraScanner from "./QrCameraScanner.jsx";
 import { imageFileToDataUrl } from "../../utils/imageCompression.js";
 
 function PackagePickupModal({
   method,
   expectedPackageId,
+  pendingPackages = [],
   onClose,
   onCompleted,
 }) {
+  const manual = method === "MANUAL";
+  const [manualReason, setManualReason] = useState("");
+  const [manualPackageId, setManualPackageId] = useState(expectedPackageId ?? "");
+  const [manualSearch, setManualSearch] = useState("");
   const [credential, setCredential] =
     useState("");
   const [validated, setValidated] =
@@ -53,6 +59,26 @@ function PackagePickupModal({
   const packageRecord =
     validated?.package ??
     null;
+
+  async function carregarManual(id) {
+    if (!id) return;
+    try {
+      setLoading(true);
+      const data = await packageApi.manualPickupInfo(id);
+      setValidated(data);
+      setIsPrimary(true);
+      setNonPrimaryType("DEPENDENT");
+      setPickupResidentId("");
+    } catch (error) {
+      notify(error?.message ?? "Não foi possível abrir esta encomenda.", "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (manual && expectedPackageId) carregarManual(expectedPackageId);
+  }, [manual, expectedPackageId]);
 
   async function validateValue(value) {
     const normalized =
@@ -124,6 +150,10 @@ function PackagePickupModal({
       return;
     }
 
+    if (manual && manualReason.trim().length < 5) {
+      notify("Descreva o motivo da retirada sem código (mínimo de 5 caracteres).", "error");
+      return;
+    }
     const payload = {
       method,
       value: credential,
@@ -182,16 +212,32 @@ function PackagePickupModal({
     }
 
     if (pickupNote.trim()) payload.pickupNote = pickupNote.trim();
-
+    if (manual) {
+      const quem = isPrimary
+        ? validated?.residents?.find((r) => r.isPrimary)?.name ?? "morador principal"
+        : nonPrimaryType === "DEPENDENT"
+          ? dependents.find((r) => r.id === pickupResidentId)?.name ?? "dependente"
+          : thirdParty.name.trim();
+      const ok = await confirmDialog(
+        `Confirmar a retirada SEM CÓDIGO da encomenda do apartamento ${apartmentLabel}?\n\nRetirado por: ${quem}\nMotivo: ${manualReason.trim()}\n\nA baixa fica registrada no histórico da portaria e no relatório do síndico.`,
+        { title: "Retirada sem código", confirmText: "Sim, dar baixa", cancelText: "Cancelar" }
+      );
+      if (!ok) return;
+    }
     try {
       setLoading(true);
-
-      const updated =
-        await packageApi
-          .confirmPickup(
-            packageRecord.id,
-            payload
-          );
+      const updated = manual
+        ? await packageApi.confirmManualPickup(packageRecord.id, {
+            isPrimary: payload.isPrimary,
+            pickupResidentId: payload.pickupResidentId,
+            withdrawnBy: payload.withdrawnBy,
+            withdrawnDocument: payload.withdrawnDocument,
+            withdrawnResidentBlock: payload.withdrawnResidentBlock,
+            withdrawnResidentApartment: payload.withdrawnResidentApartment,
+            deliveryProofImageDataUrl: payload.deliveryProofImageDataUrl,
+            reason: [manualReason.trim(), pickupNote.trim()].filter(Boolean).join(" — ").slice(0, 400),
+          })
+        : await packageApi.confirmPickup(packageRecord.id, payload);
 
       notify(
         `Retirada confirmada${
@@ -225,9 +271,11 @@ function PackagePickupModal({
         <div style={styles.header}>
           <div>
             <span style={styles.badge}>
-              {method === "QR"
+{method === "QR"
                 ? "📷 QR Code"
-                : "🔢 Código do cliente"}
+                : manual
+                  ? "📝 Sem código"
+                  : "🔢 Código do cliente"}
             </span>
 
             <h2 style={styles.title}>
@@ -235,8 +283,9 @@ function PackagePickupModal({
             </h2>
 
             <p style={styles.subtitle}>
-              A validação identifica a encomenda.
-              A baixa só acontece depois da confirmação final.
+{manual
+                ? "Escolha a encomenda, informe quem está retirando e o motivo. A baixa só acontece depois da confirmação."
+                : "A validação identifica a encomenda. A baixa só acontece depois da confirmação final."}
             </p>
           </div>
 
@@ -251,7 +300,47 @@ function PackagePickupModal({
 
         {!validated && (
           <>
-            {method === "QR" ? (
+{manual ? (
+              <div style={styles.codePanel}>
+                <label style={styles.label}>Encomenda aguardando retirada</label>
+                <input
+                  placeholder="Buscar por apartamento, descrição ou rastreio"
+                  value={manualSearch}
+                  onChange={(e) => setManualSearch(e.target.value)}
+                  style={styles.input}
+                />
+                <select
+                  aria-label="Encomenda aguardando retirada"
+                  value={manualPackageId}
+                  onChange={(e) => setManualPackageId(e.target.value)}
+                  style={{ ...styles.input, height: "auto" }}
+                  size={Math.min(6, Math.max(2, pendingPackages.length))}
+                >
+                  {pendingPackages
+                    .filter((p) => {
+                      const termo = manualSearch.trim().toLowerCase();
+                      if (!termo) return true;
+                      return [p.unidade, p.apartamento, p.descricao, p.tipo, p.codigoRastreio, p.morador].some((v) => String(v ?? "").toLowerCase().includes(termo));
+                    })
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {`${p.unidade || `Apto ${p.apartamento || "-"}`} · ${p.descricao || p.tipo || "Encomenda"}${p.codigoRastreio ? ` · ${p.codigoRastreio}` : ""}`}
+                      </option>
+                    ))}
+                </select>
+                {!pendingPackages.length && (
+                  <div style={styles.warning}>Nenhuma encomenda aguardando retirada.</div>
+                )}
+                <button
+                  type="button"
+                  disabled={loading || !manualPackageId}
+                  style={styles.primary}
+                  onClick={() => carregarManual(manualPackageId)}
+                >
+                  {loading ? "Abrindo..." : "Continuar"}
+                </button>
+              </div>
+            ) : method === "QR" ? (
               <QrCameraScanner
                 active
                 onDetected={
@@ -306,7 +395,7 @@ function PackagePickupModal({
           <div style={styles.confirmArea}>
             <div style={styles.packageCard}>
               <span style={styles.valid}>
-                ✅ Credencial válida
+                {manual ? "📦 Aguardando retirada" : "✅ Credencial válida"}
               </span>
 
               <h3 style={styles.packageTitle}>
@@ -538,6 +627,20 @@ function PackagePickupModal({
               </>
             )}
 
+{manual && (
+              <label style={{display: "grid", gap: 6, marginTop: 12, fontWeight: 800, color: "var(--ic-primary-deep)"}}>
+                Motivo da retirada sem código *
+                <textarea
+                  style={{...styles.input, boxSizing: "border-box", width: "100%"}}
+                  rows={2}
+                  maxLength={300}
+                  placeholder="Ex.: morador sem celular no momento; código não chegou"
+                  value={manualReason}
+                  disabled={loading}
+                  onChange={(e) => setManualReason(e.target.value)}
+                />
+              </label>
+            )}
             <label style={{display: "grid", gap: 6, marginTop: 12}}>
               Observação da retirada (opcional)
               <textarea style={{...styles.input, boxSizing: "border-box", width: "100%"}} rows={3} maxLength={400} value={pickupNote} disabled={loading} onChange={e => setPickupNote(e.target.value)} />
@@ -546,7 +649,11 @@ function PackagePickupModal({
               <button
                 type="button"
                 style={styles.secondary}
-                onClick={() => {
+onClick={() => {
+                  if (manual && expectedPackageId) {
+                    onClose?.();
+                    return;
+                  }
                   setValidated(null);
                   setCredential("");
                 }}
@@ -571,9 +678,11 @@ function PackagePickupModal({
                 style={styles.primary}
                 onClick={confirm}
               >
-                {loading
+{loading
                   ? "Confirmando..."
-                  : "Confirmar retirada"}
+                  : manual
+                    ? "Confirmar retirada sem código"
+                    : "Confirmar retirada"}
               </button>
             </div>
           </div>
@@ -762,22 +871,22 @@ const styles = {
   },
 
   personCard: {
-    background: "#ecfdf5",
-    border: "1px solid #bbf7d0",
+    background: "var(--ic-primary-soft-3)",
+    border: "1px solid var(--ic-primary-border-soft)",
     borderRadius: "18px",
     padding: "16px",
   },
 
   personType: {
     display: "block",
-    color: "#166534",
+    color: "var(--ic-primary-dark)",
     fontSize: "11px",
     fontWeight: "900",
     marginBottom: "7px",
   },
 
   personName: {
-    color: "#14532d",
+    color: "var(--ic-primary-deep)",
     fontSize: "18px",
   },
 

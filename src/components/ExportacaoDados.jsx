@@ -13,8 +13,9 @@ const PERIODOS_PADRAO = [
   { id: "7d", nome: "Última semana" },
   { id: "30d", nome: "Último mês" },
   { id: "90d", nome: "Último trimestre" },
+  { id: "180d", nome: "Últimos 6 meses" },
 ];
-const ROTULO_CURTO = { "24h": "24 horas", "3d": "3 dias", "7d": "1 semana", "30d": "1 mês", "90d": "3 meses" };
+const ROTULO_CURTO = { "24h": "24 horas", "3d": "3 dias", "7d": "1 semana", "30d": "1 mês", "90d": "3 meses", "180d": "6 meses" };
 
 const MODULOS_PADRAO = [
   { id: "apartamentos", nome: "Apartamentos" },
@@ -26,6 +27,7 @@ const MODULOS_PADRAO = [
   { id: "avisos", nome: "Avisos e assembleias" },
   { id: "fornecedores", nome: "Fornecedores" },
   { id: "contratos", nome: "Contratos" },
+  { id: "encomendas", nome: "Encomendas" },
   { id: "despesas", nome: "Despesas" },
 ];
 
@@ -136,7 +138,7 @@ export default function ExportacaoDados({ habilitado }) {
       } catch (e) {
         if (meu === pedido.current) {
           setContagem(null);
-          setErro(e?.response?.data?.message || "Não foi possível consultar os dados do período.");
+          setErro(e?.payload?.message || e?.message || "Não foi possível consultar os dados do período.");
         }
       } finally {
         if (meu === pedido.current) setCarregando(false);
@@ -163,7 +165,7 @@ export default function ExportacaoDados({ habilitado }) {
       baixar(buffer, `dados-${nomeArquivoSeguro(dados.condominio)}-${ROTULO_CURTO[periodo]?.replace(" ", "") ?? periodo}-${hoje}.xlsx`);
       notify(`Planilha gerada com ${qtd(dados.total, "registro", "registros")}.`, "success");
     } catch (e) {
-      notify(e?.response?.data?.message || "Não foi possível exportar os dados.", "error");
+      notify(e?.payload?.message || e?.message || "Não foi possível exportar os dados.", "error");
     } finally {
       setExportando(false);
     }

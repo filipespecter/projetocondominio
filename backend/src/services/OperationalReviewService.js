@@ -208,9 +208,31 @@ export async function notifyMonthlyReview(db=prisma,now=new Date()){
  return {count};
 }
 
+// Ações "sem código" (opção 3 de encomendas e entrada de visita sem QR).
+const SEM_CODIGO={packages:{action:"PICKUP_NO_CODE",prefix:"Retirada SEM CÓDIGO"},visitors:{action:"ENTRY_NO_CODE",prefix:"Entrada SEM CÓDIGO"}};
 export async function operationEvents(user,kind,query={},db=prisma){
  reviewActor(user);if(!["packages","visitors"].includes(kind))throw new ApiError("Módulo inválido.",422);
- const module=kind==="packages"?"PACKAGE":"VISITOR",page=Number(query.page||1);if(!Number.isInteger(page)||page<1||page>100000)throw new ApiError("Página inválida.",422);
- const where={condominiumId:user.condominiumId,module,deletedAt:null};
- const [items,total]=await Promise.all([db.auditLog.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take:25,skip:(page-1)*25,select:{id:true,userName:true,userRole:true,createdAt:true,action:true,referenceId:true,details:true}}),db.auditLog.count({where})]);return {items,total,page};
+ const modules=kind==="packages"?["PACKAGE"]:["VISITOR","VISITOR_INVITATION"],page=Number(query.page||1);if(!Number.isInteger(page)||page<1||page>100000)throw new ApiError("Página inválida.",422);
+ const semCodigo=SEM_CODIGO[kind];
+ const where={condominiumId:user.condominiumId,module:{in:modules},deletedAt:null,...(query.filter==="noCode"?{OR:[{action:semCodigo.action},{details:{startsWith:semCodigo.prefix}}]}:{})};
+ const [rows,total,totalNoCode]=await Promise.all([
+   db.auditLog.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take:25,skip:(page-1)*25,select:{id:true,userName:true,userRole:true,createdAt:true,action:true,module:true,referenceId:true,details:true}}),
+   db.auditLog.count({where}),
+   db.auditLog.count({where:{condominiumId:user.condominiumId,module:{in:modules},deletedAt:null,OR:[{action:semCodigo.action},{details:{startsWith:semCodigo.prefix}}]}})
+ ]);
+ const items=rows.map(r=>({...r,action:r.action!==semCodigo.action&&String(r.details||"").startsWith(semCodigo.prefix)?semCodigo.action:r.action}));
+ return {items,total,totalNoCode,page,pages:Math.max(1,Math.ceil(total/25))};
+}
+
+/** Lista das encomendas retiradas sem código (filtro do síndico). */
+export async function manualPickups(user,query={},db=prisma){
+ reviewActor(user);
+ const page=Number(query.page||1);if(!Number.isInteger(page)||page<1||page>100000)throw new ApiError("Página inválida.",422);
+ const where={condominiumId:user.condominiumId,deletedAt:null,pickupMethod:"MANUAL"};
+ if(query.month){const [y,m]=String(query.month).split("-").map(Number);if(!/^\d{4}-\d{2}$/.test(String(query.month))||m<1||m>12)throw new ApiError("Mês inválido.",422);where.deliveredAt={gte:new Date(Date.UTC(y,m-1,1)),lt:new Date(Date.UTC(y,m,1))};}
+ const [items,total]=await Promise.all([
+   db.package.findMany({where,orderBy:[{deliveredAt:"desc"},{id:"desc"}],take:25,skip:(page-1)*25,select:{id:true,description:true,type:true,trackingCode:true,carrier:true,receivedAt:true,deliveredAt:true,withdrawnBy:true,withdrawnDocument:true,pickupPersonType:true,pickupReason:true,apartment:{select:{id:true,block:true,number:true}},deliveredBy:{select:{name:true}}}}),
+   db.package.count({where})
+ ]);
+ return {items,total,page,pages:Math.max(1,Math.ceil(total/25))};
 }

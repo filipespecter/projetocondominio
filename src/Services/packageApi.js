@@ -87,6 +87,15 @@ const packageApi = {
     );
   },
 
+  // Opção 3 — retirada sem QR/código.
+  async manualPickupInfo(id) {
+    return unwrap(await api.get(`/v1/packages/${id}/pickup/manual`));
+  },
+
+  async confirmManualPickup(id, payload) {
+    return unwrap(await api.post(`/v1/packages/${id}/pickup/manual`, payload));
+  },
+
   async confirmPickup(id, payload) {
     return unwrap(
       await api.post(

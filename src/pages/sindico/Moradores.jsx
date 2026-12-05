@@ -4,6 +4,7 @@ import ResidentAccess from "../../components/ResidentAccess.jsx";
 import ApartmentContacts from "../../components/ApartmentContacts.jsx";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
+import { situacaoIdade, dataISO, dataBR, hojeISO, LIMITE_MORADORES_POR_APARTAMENTO } from "../../utils/idade.js";
 import apartmentApi from "../../Services/apartmentApi";
 import residentApi from "../../Services/residentApi";
 import reservationApi from "../../Services/reservationApi";
@@ -25,7 +26,7 @@ const PERMISSOES_MORADOR = [
 
 function Moradores() {
   const estadoInicialMorador = {
-    id: null, nome: "", apto: "", apartamento: "", telefone: "", documento: "", email: "",
+    id: null, nome: "", apto: "", apartamento: "", telefone: "", documento: "", email: "", dataNascimento: "",
     usuario: "", senha: "", status: "Ativo", tipoMorador: "Proprietário",
     whatsappOptIn: false, moradorPrincipal: false, moradorSecundario:false, perfilMorador: "principal", apartamentoId: null,
     permissoesMorador: { podeReservar: true, podeAbrirSugestao: true, podeVisualizarEncomendas: true, podeConvidarVisitantes: true, podeSolicitarPrestadores: true }
@@ -84,6 +85,7 @@ function Moradores() {
       email: user.email ?? r.email ?? "",
       telefone: user.phone ?? r.phone ?? "",
       documento: user.document ?? r.document ?? "",
+      dataNascimento: dataISO(r.birthDate),
       apto: number,
       apartamento: number,
       apartamentoId: r.apartmentId ?? r.apartment?.id ?? null,
@@ -147,15 +149,42 @@ function Moradores() {
     bloco: ap.bloco, numero: ap.numero
   }));
 
+  // Quantos moradores ativos o apartamento já tem (sem contar o que está em edição).
+  function moradoresNoApartamento(apartamentoId) {
+    if (!apartamentoId) return 0;
+    return moradores.filter((m) => String(m.apartamentoId) === String(apartamentoId) && m.id !== editId).length;
+  }
+
+  function apartamentoLotado(apartamentoId) {
+    const original = editId ? moradores.find((m) => m.id === editId) : null;
+    if (original && String(original.apartamentoId) === String(apartamentoId)) return false;
+    return moradoresNoApartamento(apartamentoId) >= LIMITE_MORADORES_POR_APARTAMENTO;
+  }
+
   function selecionarApartamento(valor) {
     const ap = apartamentos.find((a) => String(a.id) === String(valor));
     setNovoMorador((prev) => ({ ...prev, apto: ap?.numero ?? valor, apartamento: ap?.numero ?? valor, apartamentoId: ap?.id ?? null }));
+    if (ap?.id && apartamentoLotado(ap.id)) {
+      notify(`Este apartamento já tem ${LIMITE_MORADORES_POR_APARTAMENTO} moradores, o limite por unidade. Exclua ou transfira um morador antes de cadastrar outro.`, "error");
+    }
   }
 
   function validarMorador() {
     const precisaUsuario = Boolean(editId) || createAccess;
     if (!novoMorador.nome.trim() || !novoMorador.apartamentoId || (precisaUsuario && !novoMorador.usuario.trim())) {
       notify(precisaUsuario ? "Preencha nome, usuário e apartamento." : "Preencha nome e apartamento.", "error");
+      return false;
+    }
+    if (!novoMorador.dataNascimento) {
+      notify("Informe a data de nascimento do morador.", "error");
+      return false;
+    }
+    if (novoMorador.dataNascimento > hojeISO()) {
+      notify("A data de nascimento não pode ser no futuro.", "error");
+      return false;
+    }
+    if (apartamentoLotado(novoMorador.apartamentoId)) {
+      notify(`Este apartamento já tem ${LIMITE_MORADORES_POR_APARTAMENTO} moradores, o limite por unidade.`, "error");
       return false;
     }
     if (!editId && createAccess && String(novoMorador.senha || "").length < 12) {
@@ -176,6 +205,7 @@ function Moradores() {
       whatsappOptIn: novoMorador.whatsappOptIn === true,
       phone: novoMorador.telefone?.trim() || null,
       document: novoMorador.documento?.trim() || null,
+      birthDate: novoMorador.dataNascimento,
       residentType: typeBack[novoMorador.tipoMorador] ?? "OWNER",
       isPrimary: Boolean(novoMorador.moradorPrincipal),
       isSecondary:Boolean(novoMorador.moradorSecundario),
@@ -492,6 +522,20 @@ function Moradores() {
                     </div>
 
                     <div style={styles.dataPill}>
+                      <span>Idade: </span>
+                      {(() => {
+                        const situacao = situacaoIdade(morador.dataNascimento);
+                        if (!situacao) return <strong style={styles.semData}>Data de nascimento não informada</strong>;
+                        return (
+                          <>
+                            <strong title={`Nascimento: ${dataBR(morador.dataNascimento)}`}>{situacao.texto}</strong>
+                            <span style={situacao.menor ? styles.seloMenor : styles.seloMaior}>{situacao.rotulo}</span>
+                          </>
+                        );
+                      })()}
+                    </div>
+
+                    <div style={styles.dataPill}>
                       <span>Telefone: </span>
                       <strong>{mascaraTelefone(morador.telefone) || "-"}</strong>
                     </div>
@@ -648,6 +692,30 @@ function Moradores() {
               </div>
 
               <div style={styles.formRow}><label style={styles.checkRow}><input type="checkbox" style={styles.checkInput} checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /><span style={styles.checkText}>Morador autorizou receber avisos de encomendas por WhatsApp neste número</span></label></div>
+              <div style={styles.formRow}>
+                <label style={styles.label}>
+                  Data de nascimento *
+                </label>
+
+                <input
+                  type="date"
+                  required
+                  max={hojeISO()}
+                  min="1900-01-01"
+                  value={novoMorador.dataNascimento || ""}
+                  onChange={(e) => setNovoMorador({ ...novoMorador, dataNascimento: e.target.value })}
+                  style={styles.input}
+                />
+                {situacaoIdade(novoMorador.dataNascimento) && (
+                  <small style={styles.idadeDica}>
+                    {situacaoIdade(novoMorador.dataNascimento).texto} ·{" "}
+                    <span style={situacaoIdade(novoMorador.dataNascimento).menor ? styles.seloMenor : styles.seloMaior}>
+                      {situacaoIdade(novoMorador.dataNascimento).rotulo}
+                    </span>
+                  </small>
+                )}
+              </div>
+
               <div style={styles.formRow}>
                 <label style={styles.label}>
                   Telefone
@@ -1127,6 +1195,41 @@ const styles = {
     display: "grid",
     gridTemplateColumns: "1fr",
     gap: "10px"
+  },
+
+  seloMenor: {
+    display: "inline-block",
+    marginLeft: "8px",
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "#fff4e5",
+    color: "#9a5b00",
+    fontSize: "11.5px",
+    fontWeight: "900",
+  },
+
+  seloMaior: {
+    display: "inline-block",
+    marginLeft: "8px",
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "var(--ic-primary-soft, #f1e9ff)",
+    color: "var(--ic-primary-dark, #5b21b6)",
+    fontSize: "11.5px",
+    fontWeight: "900",
+  },
+
+  semData: {
+    color: "#9a5b00",
+    fontWeight: "700",
+  },
+
+  idadeDica: {
+    display: "block",
+    marginTop: "6px",
+    color: "#5b5168",
+    fontSize: "12.5px",
+    fontWeight: "700",
   },
 
   dataPill: {
