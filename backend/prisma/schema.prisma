@@ -96,6 +96,7 @@ enum PackageStatus {
 enum PackagePickupMethod {
   QR
   CODE
+  MANUAL
 }
 
 enum PackagePickupPersonType {
@@ -660,12 +661,15 @@ model Resident {
   userId        String @unique @db.Uuid
 
   residentType ResidentType @default(OWNER)
+  birthDate    DateTime?    @db.Date
   isPrimary    Boolean      @default(false)
   isSecondary  Boolean      @default(false)
   canReserve   Boolean      @default(true)
   canOpenOccurrence Boolean @default(true)
   whatsappOptIn Boolean @default(false)
   canViewPackages Boolean   @default(true)
+  canInviteVisitors Boolean @default(true)
+  canRequestServices Boolean @default(true)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   deletedAt    DateTime?
@@ -789,6 +793,8 @@ model Package {
   pickupGeneratedAt     DateTime?
   pickupUsedAt          DateTime?
   pickupMethod          PackagePickupMethod?
+  // Motivo informado na retirada sem QR/código (opção 3).
+  pickupReason          String?
 
   // Identificação de quem efetivamente retirou.
   pickupPersonType      PackagePickupPersonType?

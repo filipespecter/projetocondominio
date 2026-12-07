@@ -181,7 +181,8 @@ class VisitorRepository extends BaseRepository {
   async authorize(
     id,
     condominiumId,
-    authorizedByUserId
+    authorizedByUserId,
+    expectedStatus = "WAITING"
   ) {
     const result =
       await this.updateMany(
@@ -189,6 +190,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "AUTHORIZED",
@@ -209,7 +213,8 @@ class VisitorRepository extends BaseRepository {
 
   async registerEntry(
     id,
-    condominiumId
+    condominiumId,
+    expectedStatus = "AUTHORIZED"
   ) {
     const result =
       await this.updateMany(
@@ -217,6 +222,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "INSIDE",
@@ -236,7 +244,8 @@ class VisitorRepository extends BaseRepository {
 
   async registerExit(
     id,
-    condominiumId
+    condominiumId,
+    expectedStatus = "INSIDE"
   ) {
     const result =
       await this.updateMany(
@@ -244,6 +253,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "EXITED",
@@ -264,7 +276,8 @@ class VisitorRepository extends BaseRepository {
   async deny(
     id,
     condominiumId,
-    authorizedByUserId
+    authorizedByUserId,
+    expectedStatus = "WAITING"
   ) {
     const result =
       await this.updateMany(
@@ -272,6 +285,9 @@ class VisitorRepository extends BaseRepository {
           id,
           condominiumId,
           deletedAt: null,
+          // Só muda se o status ainda for o esperado: evita registrar a
+          // mesma transição duas vezes (clique duplo ou dois porteiros).
+          status: expectedStatus,
         },
         {
           status: "DENIED",
@@ -529,6 +545,64 @@ class VisitorRepository extends BaseRepository {
    * Consome o convite de forma atômica. A condição inclui status, janela temporal,
    * hash e tenant para impedir reutilização e corrida entre duas leituras do mesmo QR.
    */
+  /** Convites ainda utilizáveis (para a entrada sem código da portaria). */
+  async findUsableInvitations(condominiumId, now = new Date(), { q = "", take = 200 } = {}) {
+    const termo = String(q ?? "").trim();
+    return this.findMany(
+      {
+        condominiumId,
+        deletedAt: null,
+        invitationStatus: "AUTHORIZED",
+        invitationUsedAt: null,
+        invitationCanceledAt: null,
+        invitationValidUntil: { gte: now },
+        ...(termo
+          ? {
+              OR: [
+                { name: { contains: termo, mode: "insensitive" } },
+                { document: { contains: termo, mode: "insensitive" } },
+                { apartment: { number: { contains: termo, mode: "insensitive" } } },
+              ],
+            }
+          : {}),
+      },
+      { include: this.defaultInclude, orderBy: [{ invitationValidFrom: "asc" }], take }
+    );
+  }
+
+  async findInvitationById(id, condominiumId) {
+    return this.findFirst(
+      { id, condominiumId, deletedAt: null, invitationStatus: { not: null } },
+      { include: this.defaultInclude }
+    );
+  }
+
+  /** Consome o convite sem o token (entrada sem código), com as mesmas travas de período. */
+  async consumeInvitationManual(id, condominiumId, authorizedByUserId, now = new Date()) {
+    const result = await this.updateMany(
+      {
+        id,
+        condominiumId,
+        invitationStatus: "AUTHORIZED",
+        invitationUsedAt: null,
+        invitationCanceledAt: null,
+        invitationValidFrom: { lte: now },
+        invitationValidUntil: { gte: now },
+        deletedAt: null,
+      },
+      {
+        invitationStatus: "USED",
+        invitationUsedAt: now,
+        status: "INSIDE",
+        enteredAt: now,
+        authorizedAt: now,
+        authorizedByUserId,
+      }
+    );
+    if (!result.count) return null;
+    return this.findById(id, condominiumId);
+  }
+
   async consumeInvitation(id, condominiumId, invitationTokenHash, authorizedByUserId, now = new Date()) {
     const result = await this.updateMany(
       {

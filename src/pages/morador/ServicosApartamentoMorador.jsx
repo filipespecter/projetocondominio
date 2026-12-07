@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import privateServiceRequestApi from "../../Services/privateServiceRequestApi.js";
+import authApi from "../../Services/authApi.js";
+import SemPermissaoMorador from "../../components/Morador/SemPermissaoMorador.jsx";
+import AvisoAntecedencia from "../../components/Morador/AvisoAntecedencia.jsx";
+import { mascaraDocumento, mascaraTelefone } from "../../utils/mascaras.js";
 import "../../styles/infinityModules.css";
 
 const initial = {
@@ -33,6 +37,14 @@ export default function ServicosApartamentoMorador() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [podeSolicitar, setPodeSolicitar] = useState(true);
+
+  useEffect(() => {
+    authApi
+      .me()
+      .then((u) => setPodeSolicitar(u?.resident?.canRequestServices !== false))
+      .catch(() => {});
+  }, []);
 
   async function load() {
     setLoading(true);
@@ -104,15 +116,17 @@ export default function ServicosApartamentoMorador() {
 
       {feedback && <div className={`icm-message icm-message-${feedback.type}`}>{feedback.text}</div>}
 
+      {podeSolicitar ? (
       <form className="icm-card icm-form" onSubmit={submit}>
         <div className="icm-section-heading">
           <div><span className="icm-eyebrow">NOVA SOLICITAÇÃO</span><h2>Quem irá ao apartamento?</h2></div>
-          <span className="icm-pill icm-status-neutral">O apartamento é identificado pelo seu login</span>
+<span className="icm-pill icm-status-neutral">O apartamento é identificado pelo seu login</span>
         </div>
+        <AvisoAntecedencia oQue="pedir serviço no apartamento" />
         <div className="icm-form-grid">
           <Field label="Nome do profissional *"><input className="icm-input" required minLength={2} value={form.providerName} onChange={(e) => setForm({ ...form, providerName: e.target.value })} /></Field>
-          <Field label="Telefone"><input className="icm-input" value={form.providerPhone} onChange={(e) => setForm({ ...form, providerPhone: e.target.value })} placeholder="(81) 99999-9999" /></Field>
-          <Field label="CPF / documento"><input className="icm-input" value={form.providerDocument} onChange={(e) => setForm({ ...form, providerDocument: e.target.value })} /></Field>
+          <Field label="Telefone"><input className="icm-input" inputMode="tel" maxLength={20} value={form.providerPhone} onChange={(e) => setForm({ ...form, providerPhone: mascaraTelefone(e.target.value) })} placeholder="(81) 99999-9999" /></Field>
+          <Field label="CPF / documento"><input className="icm-input" maxLength={30} placeholder="CPF, CNPJ ou RG" value={form.providerDocument} onChange={(e) => setForm({ ...form, providerDocument: mascaraDocumento(e.target.value) })} /></Field>
           <Field label="Empresa / nome profissional"><input className="icm-input" value={form.providerCompany} onChange={(e) => setForm({ ...form, providerCompany: e.target.value })} placeholder="Opcional — pode ser freelancer" /></Field>
           <Field label="Tipo de serviço *"><input className="icm-input" required minLength={2} value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} placeholder="Ex.: Elétrica, internet, montagem" /></Field>
           <Field label="Data prevista *"><input className="icm-input" type="date" required value={form.scheduledDate} onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} /></Field>
@@ -123,6 +137,12 @@ export default function ServicosApartamentoMorador() {
         </div>
         <div className="icm-actions"><button className="icm-btn icm-btn-primary" disabled={saving}>{saving ? "Enviando..." : "Enviar para aprovação"}</button></div>
       </form>
+      ) : (
+        <SemPermissaoMorador
+          titulo="Solicitação de prestadores não liberada"
+          texto="Seu perfil pode acompanhar as solicitações do apartamento, mas o envio não foi liberado pelo condomínio. Peça ao morador principal ou ao síndico, se precisar."
+        />
+      )}
 
       <section className="icm-card icm-section-card">
         <div className="icm-section-heading"><div><span className="icm-eyebrow">ACOMPANHAMENTO</span><h2>Minhas solicitações</h2></div></div>

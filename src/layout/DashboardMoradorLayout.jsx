@@ -7,13 +7,16 @@ import {
   useNavigate
 } from "react-router-dom";
 
-import { FiHome, FiVolume2, FiPackage, FiCalendar, FiLogOut, FiMessageSquare, FiUsers, FiTool } from "react-icons/fi";
+import { FiHome, FiVolume2, FiPackage, FiCalendar, FiLogOut, FiMessageSquare, FiUsers } from "react-icons/fi";
 
 import { useEffect, useState } from "react";
-import logoStar from "../assets/images/logo-star-infinity.png";
+import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
 import authApi from "../Services/authApi.js";
+import { rotuloUnidade } from "../utils/unidade.js";
 import { buildCondominiumThemeVariables } from "../utils/condominiumTheme.js";
 import NotificationCenter from "../components/NotificationCenter.jsx";
+import { useValidacaoEstilizada } from "../utils/validacaoEstilizada.js";
+import "../styles/moradorAjustes.css";
 
 function DashboardMoradorLayout() {
 
@@ -29,6 +32,9 @@ function DashboardMoradorLayout() {
   ========================= */
 
   const [themeVariables, setThemeVariables] = useState(() => buildCondominiumThemeVariables());
+
+  // Avisos de campos obrigatórios no padrão visual do sistema (sem balão nativo do navegador).
+  useValidacaoEstilizada();
 
   useEffect(() => {
     let mounted = true;
@@ -71,6 +77,10 @@ function DashboardMoradorLayout() {
               ?.apartment
               ?.unit ??
             "-",
+          unidade:
+            rotuloUnidade(
+              user.resident?.apartment
+            ),
         });
       } catch {
         if (mounted) {
@@ -116,7 +126,7 @@ function DashboardMoradorLayout() {
 
   return (
 
-    <div className="app-dashboard-shell" style={{ ...styles.container, ...themeVariables }}>
+    <div className="app-dashboard-shell ic-morador-shell" style={{ ...styles.container, ...themeVariables }}>
 
       
       <NotificationCenter />
@@ -171,9 +181,8 @@ function DashboardMoradorLayout() {
               </div>
 
               <div style={styles.userRole}>
-                Apartamento{" "}
-                {moradorLogado?.apartamento ||
-                  "-"}
+                {moradorLogado?.unidade ||
+                  `Apartamento ${moradorLogado?.apartamento || "-"}`}
               </div>
 
             </div>
@@ -228,7 +237,7 @@ function DashboardMoradorLayout() {
               to="/dashboard/morador/visitantes"
               style={{
                 ...styles.item,
-                ...(active("/dashboard/morador/visitantes")
+...(active("/dashboard/morador/visitantes") || active("/dashboard/morador/servicos-apartamento")
                   ? styles.active
                   : {})
               }}
@@ -237,8 +246,8 @@ function DashboardMoradorLayout() {
                 <FiUsers />
               </span>
 
-              <span>
-                Convites de visitantes
+<span>
+                Visitantes e serviços
               </span>
             </Link>
 
@@ -260,16 +269,7 @@ function DashboardMoradorLayout() {
               </span>
             </Link>
 
-            <Link
-              to="/dashboard/morador/servicos-apartamento"
-              style={{
-                ...styles.item,
-                ...(active("/dashboard/morador/servicos-apartamento") ? styles.active : {})
-              }}
-            >
-              <span style={styles.menuIcon}><FiTool /></span>
-              <span>Serviço no apartamento</span>
-            </Link>
+
 
             <Link
               to="/dashboard/morador/encomendas"
@@ -441,16 +441,17 @@ const styles = {
   },
 
   logoIcon: {
-    width: "74px",
-    height: "74px",
+    width: "62px",
+    height: "62px",
     borderRadius: "22px",
     background:
-      "linear-gradient(135deg,rgba(255,255,255,0.96),rgba(245,243,255,0.88))",
+      "linear-gradient(135deg,rgba(255,255,255,0.18),rgba(255,255,255,0.08))",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     boxShadow:
-      "0 14px 28px rgba(0,0,0,0.18), 0 0 28px rgb(var(--ic-primary-bright-rgb) / 0.18)",
+      "inset 0 0 0 1px rgba(255,255,255,0.14), 0 14px 30px rgba(0,0,0,0.18)",
+    backdropFilter: "blur(12px)",
     overflow: "hidden",
     flexShrink: 0
   },
@@ -459,7 +460,7 @@ const styles = {
     width: "100%",
     height: "100%",
     objectFit: "contain",
-    padding: "6px",
+    padding: "7px",
     boxSizing: "border-box"
   },
 

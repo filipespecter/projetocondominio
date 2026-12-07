@@ -1,3 +1,5 @@
+import { validarPreferenciasNovas, normalizarPreferencias, EVENTOS_ALERTA } from "../utils/condominiumPreferences.js";
+import AdminAlertService from "./AdminAlertService.js";
 import prisma from "../config/prisma.js";
 import TenantMessagingService from "./TenantMessagingService.js";
 import CondominiumService from "./CondominiumService.js";
@@ -150,9 +152,18 @@ class ConfigurationService {
     const current = await CondominiumService.findById(authenticatedUser.condominiumId);
     const settings = this.normalizeSettings(current.settings);
 
-    const safePayload = group === "security"
+    let safePayload = group === "security"
       ? { tempoSessao: Number(payload?.tempoSessao) || 60 }
       : payload;
+
+    // Antecedência de reservas e e-mails de alerta: validados aqui, porque
+    // o backend usa esses valores para recusar pedidos e enviar e-mails.
+    if (group === "preferences") {
+      const { erros, saida } = validarPreferenciasNovas(payload || {});
+      if (erros.length) throw new ApiError(erros[0], 422, erros.map((message) => ({ field: null, message })));
+      const { antecedenciaReservaHoras: _a, emailsAlerta: _e, alertasEmail: _al, ...resto } = payload || {};
+      safePayload = { ...resto, ...saida };
+    }
 
     const updatedSettings = {
       ...(current.settings || {}),
@@ -167,6 +178,38 @@ class ConfigurationService {
     );
 
     return updated.settings?.[group] || {};
+  }
+
+  /** Regras de reserva visíveis para qualquer perfil do condomínio (morador incluso). */
+  async bookingRules(authenticatedUser) {
+    if (!authenticatedUser?.condominiumId) throw new ApiError("Condomínio não identificado.", 400);
+    const current = await CondominiumService.findById(authenticatedUser.condominiumId);
+    const { antecedenciaReservaHoras } = normalizarPreferencias(current.settings?.preferences);
+    return { antecedenciaReservaHoras };
+  }
+
+  /** Envia um e-mail de teste para os endereços de alerta informados. */
+  async testAlertEmails(authenticatedUser, emails) {
+    if (!authenticatedUser?.condominiumId) throw new ApiError("Condomínio não identificado.", 400);
+    const { erros, saida } = validarPreferenciasNovas({ emailsAlerta: emails });
+    if (erros.length) throw new ApiError(erros[0], 422);
+    if (!saida.emailsAlerta?.length) throw new ApiError("Informe pelo menos um e-mail.", 422);
+    const resultado = await AdminAlertService.enviarAgora(
+      authenticatedUser.condominiumId,
+      "teste",
+      {
+        titulo: "Teste dos alertas por e-mail",
+        linhas: [
+          ["Enviado por", authenticatedUser.name],
+          ["Situações disponíveis", Object.values(EVENTOS_ALERTA).join(", ")],
+        ],
+      },
+      { ignorarPreferencia: true, destinos: saida.emailsAlerta }
+    );
+    if (!resultado.enviados && resultado.falhas.length) {
+      throw new ApiError(`Não foi possível enviar: ${resultado.falhas[0].motivo}`, 502);
+    }
+    return resultado;
   }
 
   async createManager(authenticatedUser, payload) {

@@ -1,3 +1,4 @@
+import ConfigurationService from "../services/ConfigurationService.js";
 import {cardCheckoutEnabled, checkoutUrl} from "../utils/mercadoPagoCardOrder.js";
 import { isOrderId } from "../utils/mercadoPagoOrder.js";
 import PaymentGatewayOrchestratorService from "../services/PaymentGatewayOrchestratorService.js";
@@ -72,6 +73,9 @@ routes.get("/subscription-charges",master,async(req,res,next)=>{
   res.set("Cache-Control","no-store").json({success:true,data});
  }catch(e){next(e);}
 });
+const todosDoCondominio = authorizeRoles("CONDOMINIUM_ADMIN", "MANAGER", "DOORMAN", "RESIDENT");
+routes.get("/booking-rules", todosDoCondominio, async (req, res, next) => { try { res.json({ success: true, data: await ConfigurationService.bookingRules(req.user) }); } catch (e) { next(e); } });
+routes.post("/alert-emails/test", adminOrManager, requireTrustedOrigin, resetLimiter, async (req, res, next) => { try { res.json({ success: true, data: await ConfigurationService.testAlertEmails(req.user, req.body?.emails) }); } catch (e) { next(e); } });
 routes.get("/", adminOrManager, (req, res, next) => ConfigurationController.show(req, res, next));
 routes.patch("/condominium", master, (req, res, next) => ConfigurationController.updateCondominium(req, res, next));
 routes.patch("/settings/:group", adminOrManager, (req, res, next) => ConfigurationController.updateGroup(req, res, next));

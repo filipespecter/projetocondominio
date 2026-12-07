@@ -9,6 +9,8 @@ const configurationApi = {
   async retryMessage(id, confirmed) { return unwrap(await api.post(`/v1/configuration/messaging/${id}/retry`, {confirmed})); },
   async getAll() { return unwrap(await api.get("/v1/configuration")); },
   async updateCondominium(data) { return unwrap(await api.patch("/v1/configuration/condominium", data)); },
+  async testAlertEmails(emails) { return unwrap(await api.post("/v1/configuration/alert-emails/test", { emails })); },
+  async bookingRules() { return unwrap(await api.get("/v1/configuration/booking-rules")); },
   async updateSettings(group, data) { return unwrap(await api.patch(`/v1/configuration/settings/${group}`, data)); },
   async createUser(data) { return unwrap(await api.post("/v1/configuration/users", data)); },
   async updateUser(id, data) { return unwrap(await api.patch(`/v1/configuration/users/${id}`, data)); },

@@ -1,0 +1,129 @@
+/* Campo de arquivo padrão (components/CampoArquivo.jsx) */
+.ic-arquivo {
+  border: 1.5px dashed var(--ic-primary-border, #ddd0f7);
+  background: var(--ic-primary-soft-3, #faf7ff);
+  border-radius: 16px;
+  padding: 14px;
+  box-sizing: border-box;
+  min-width: 0;
+  text-align: left;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ic-arquivo-titulo { display: block; margin: 0 0 4px; font-size: 14px; font-weight: 800; color: #1f1235; }
+.ic-arquivo-regras { font-size: 12.5px; line-height: 1.45; color: #6b6079; }
+.ic-arquivo-ativo { border-color: var(--ic-primary, #7c3aed); background: var(--ic-primary-soft, #f3edff); }
+.ic-arquivo-desabilitado { opacity: .6; }
+
+.ic-arquivo-acoes {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ic-primary-border, #ddd0f7);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .55);
+}
+
+/* O input nativo fica escondido; o botão visível é o <label>. Regras com
+   !important porque os estilos globais de input[type=file] dos painéis
+   têm prioridade maior. */
+.ic-arquivo input.ic-arquivo-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  pointer-events: none !important;
+}
+
+.ic-arquivo-botao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--ic-primary-strong, #6d28d9), var(--ic-primary, #8b5cf6));
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ic-arquivo-botao:hover { filter: brightness(1.08); }
+.ic-arquivo-botao[aria-disabled="true"] { cursor: not-allowed; filter: grayscale(.4); }
+.ic-arquivo-input:focus-visible + .ic-arquivo-status,
+.ic-arquivo-botao:focus-visible { outline: 2px solid var(--ic-primary, #7c3aed); outline-offset: 2px; }
+
+.ic-arquivo-status { font-size: 13px; color: #4b5563; }
+
+.ic-arquivo-lista {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ic-arquivo-lista li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #ece6f7;
+  min-width: 0;
+}
+.ic-arquivo-icone { flex: none; }
+.ic-arquivo-nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: #24113c;
+}
+.ic-arquivo-tamanho { flex: none; font-size: 12px; color: #6b7280; }
+.ic-arquivo-remover {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: #fbe9ee;
+  color: #b42344;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+.ic-arquivo-remover:hover { background: #f7d3dc; }
+
+.ic-arquivo-erro {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdecef;
+  color: #a1203e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* O botão é um <label>: os estilos de rótulo dos formulários não valem aqui. */
+.ic-arquivo label.ic-arquivo-botao {
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}

@@ -7,13 +7,16 @@ import {
   useLocation
 } from "react-router-dom";
 
-import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome } from "react-icons/fi";
+import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome, FiRepeat } from "react-icons/fi";
 
 import { useEffect, useState } from "react";
-import logoStar from "../assets/images/logo-star-infinity.png";
+import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
 import authApi from "../Services/authApi.js";
 import { buildCondominiumThemeVariables } from "../utils/condominiumTheme.js";
 import NotificationCenter from "../components/NotificationCenter.jsx";
+import { useValidacaoEstilizada } from "../utils/validacaoEstilizada.js";
+import { rotuloTurno } from "../utils/porteiro.js";
+import "../styles/porteiroAjustes.css";
 
 function DashboardPorteiroLayout() {
 
@@ -29,6 +32,7 @@ function DashboardPorteiroLayout() {
   ========================= */
 
   const [themeVariables, setThemeVariables] = useState(() => buildCondominiumThemeVariables());
+  useValidacaoEstilizada();
 
   useEffect(() => {
     let mounted = true;
@@ -64,9 +68,10 @@ function DashboardPorteiroLayout() {
             user.name ??
             "Porteiro",
           turno:
-            user.doorman
-              ?.shift ??
-            "",
+            rotuloTurno(
+              user.doorman
+                ?.shift
+            ),
         });
       } catch {
         if (mounted) {
@@ -116,7 +121,7 @@ function DashboardPorteiroLayout() {
 
   return (
 
-    <div className="app-dashboard-shell" style={{ ...styles.container, ...themeVariables }}>
+    <div className="app-dashboard-shell ic-porteiro-shell" style={{ ...styles.container, ...themeVariables }}>
 
       
       <NotificationCenter />
@@ -371,8 +376,12 @@ function DashboardPorteiroLayout() {
 
       <main className="app-dashboard-content" style={styles.content}>
 
-        <a className="ic-handover-link" href="/dashboard/porteiro/passagem-servico">Passagem de serviço</a>
+        <div className="ic-por-topbar">
+          <a className="ic-handover-link" href="/dashboard/porteiro/passagem-servico">
+            <FiRepeat aria-hidden="true" /> Passagem de serviço
+          </a>
           <GlobalSearch />
+        </div>
           <Outlet />
 
       </main>
@@ -449,16 +458,17 @@ const styles = {
   },
 
   logoIcon: {
-    width: "74px",
-    height: "74px",
+    width: "62px",
+    height: "62px",
     borderRadius: "22px",
     background:
-      "linear-gradient(135deg,rgba(255,255,255,0.96),rgba(245,243,255,0.88))",
+      "linear-gradient(135deg,rgba(255,255,255,0.18),rgba(255,255,255,0.08))",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     boxShadow:
-      "0 14px 28px rgba(0,0,0,0.18), 0 0 28px rgb(var(--ic-primary-bright-rgb) / 0.18)",
+      "inset 0 0 0 1px rgba(255,255,255,0.14), 0 14px 30px rgba(0,0,0,0.18)",
+    backdropFilter: "blur(12px)",
     overflow: "hidden",
     flexShrink: 0
   },
@@ -467,7 +477,7 @@ const styles = {
     width: "100%",
     height: "100%",
     objectFit: "contain",
-    padding: "6px",
+    padding: "7px",
     boxSizing: "border-box"
   },
 

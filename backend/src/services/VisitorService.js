@@ -1,3 +1,4 @@
+import AdminAlertService from "./AdminAlertService.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
 import NotificationService from "./NotificationService.js";
@@ -589,9 +590,11 @@ class VisitorService extends BaseService {
       );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -658,9 +661,11 @@ class VisitorService extends BaseService {
       );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -720,9 +725,11 @@ class VisitorService extends BaseService {
         );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -782,9 +789,11 @@ class VisitorService extends BaseService {
         );
 
     if (!visitor) {
+      // O status mudou entre a leitura e a gravação (outro operador
+      // ou clique duplo).
       throw new ApiError(
-        "Visitante não encontrado.",
-        404
+        "Este visitante já foi atualizado por outro registro. Atualize a tela.",
+        409
       );
     }
 
@@ -978,6 +987,10 @@ class VisitorService extends BaseService {
       authenticatedUser
     );
 
+    if (resident.canInviteVisitors === false) {
+      throw new ApiError("Este morador não possui permissão para convidar visitantes.", 403);
+    }
+
     const validFrom = this.normalizeInvitationDate(
       data.validFrom,
       "Data/hora inicial"
@@ -1126,6 +1139,129 @@ class VisitorService extends BaseService {
   /**
    * Valida e consome um QR na portaria. O consumo é atômico para impedir reutilização.
    */
+  /** Travas comuns do convite: uso, cancelamento, período e anfitrião ativo. */
+  async assertInvitationUsable(invitation, condominiumId, now = new Date()) {
+    if (invitation.invitationStatus === "USED" || invitation.invitationUsedAt) {
+      throw new ApiError("Este QR já foi utilizado.", 409);
+    }
+    if (invitation.invitationStatus === "CANCELED" || invitation.invitationCanceledAt) {
+      throw new ApiError("Este QR foi cancelado.", 409);
+    }
+    if (invitation.invitationStatus === "EXPIRED") {
+      throw new ApiError("Este QR está expirado.", 410);
+    }
+
+    if (!invitation.invitationValidFrom || !invitation.invitationValidUntil) {
+      throw new ApiError("Este QR não possui uma janela de validade utilizável.", 409);
+    }
+    if (now < invitation.invitationValidFrom) {
+      throw new ApiError("Este QR ainda não está dentro do período autorizado.", 409);
+    }
+    if (now > invitation.invitationValidUntil) {
+      await visitorRepository.markInvitationExpired(invitation.id, condominiumId);
+      throw new ApiError("Este QR está expirado.", 410);
+    }
+
+    // O convite só vale enquanto quem convidou continua morador ativo da
+    // mesma unidade (ex.: inquilino que se mudou não libera mais a portaria).
+    if (invitation.invitedByResidentId) {
+      const anfitriao = invitation.invitedBy;
+      const anfitriaoAtivo =
+        anfitriao &&
+        !anfitriao.deletedAt &&
+        anfitriao.apartmentId === invitation.apartmentId &&
+        anfitriao.user?.status === "ACTIVE" &&
+        !anfitriao.user?.deletedAt;
+      if (!anfitriaoAtivo) {
+        throw new ApiError(
+          "Este QR não é mais válido: o morador que enviou o convite não está mais ativo nesta unidade.",
+          409
+        );
+      }
+    }
+
+  }
+
+  /** Portaria: convites que ainda podem ser usados (entrada sem código). */
+  async pendingInvitations(condominiumId, authenticatedUser, query = {}) {
+    if (!["DOORMAN", "CONDOMINIUM_ADMIN", "MANAGER"].includes(authenticatedUser?.role)) {
+      throw new ApiError("Você não possui permissão para consultar convites.", 403);
+    }
+    const now = new Date();
+    const lista = await visitorRepository.findUsableInvitations(condominiumId, now, { q: query.q });
+    return lista.map((item) => ({
+      ...this.invitationPublicView(item),
+      disponivelAgora: item.invitationValidFrom <= now,
+    }));
+  }
+
+  /**
+   * Entrada sem código: o visitante tem convite válido, mas não está com o QR.
+   * Exige o motivo; fica registrado na auditoria e no histórico da portaria.
+   */
+  async manualInvitationEntry(condominiumId, id, data, authenticatedUser, requestContext = null) {
+    if (!["DOORMAN", "CONDOMINIUM_ADMIN", "MANAGER"].includes(authenticatedUser?.role)) {
+      throw new ApiError("Você não possui permissão para liberar visitantes.", 403);
+    }
+    const motivo = String(data?.reason ?? "").trim();
+    if (motivo.length < 5) throw new ApiError("Descreva o motivo da entrada sem código (mínimo de 5 caracteres).", 422);
+    if (motivo.length > 400) throw new ApiError("O motivo deve possuir no máximo 400 caracteres.", 422);
+    if (data?.documentChecked !== true) throw new ApiError("Confirme que conferiu o documento do visitante.", 422);
+
+    const invitation = await visitorRepository.findInvitationById(id, condominiumId);
+    if (!invitation) throw new ApiError("Convite não encontrado.", 404);
+    const now = new Date();
+    await this.assertInvitationUsable(invitation, condominiumId, now);
+
+    const consumed = await visitorRepository.consumeInvitationManual(invitation.id, condominiumId, authenticatedUser.id, now);
+    if (!consumed) throw new ApiError("Este convite não pôde ser utilizado. Atualize a tela e tente novamente.", 409);
+
+    const unidade = consumed.apartment ? `${consumed.apartment.block} - ${consumed.apartment.number}` : "";
+    const detalhes = `Entrada SEM CÓDIGO confirmada por ${authenticatedUser.name ?? "operador"}. Visitante: ${consumed.name}${consumed.document ? ` (doc. ${consumed.document})` : ""}, unidade ${unidade}. Motivo: ${motivo}`;
+    await Promise.allSettled([
+      AuditLogService.createLog({
+        condominiumId,
+        userId: authenticatedUser.id,
+        userName: authenticatedUser.name ?? null,
+        userRole: authenticatedUser.role,
+        supportSessionId: requestContext?.supportSessionId ?? null,
+        action: "ENTRY_NO_CODE",
+        module: "VISITOR_INVITATION",
+        referenceId: consumed.id,
+        requestId: requestContext?.requestId ?? null,
+        ipAddress: requestContext?.ipAddress ?? null,
+        userAgent: requestContext?.userAgent ?? null,
+        beforeData: { status: invitation.invitationStatus },
+        afterData: { status: consumed.invitationStatus, enteredAt: consumed.enteredAt, reason: motivo },
+        details: detalhes,
+      }),
+      consumed.invitedBy?.userId
+        ? NotificationService.createForUser(condominiumId, consumed.invitedBy.userId, {
+            title: "Visitante entrou no condomínio",
+            message: `${consumed.name} entrou pelo seu convite (liberado pela portaria sem o QR).`,
+            type: "VISITOR_ENTRY",
+            origin: authenticatedUser.role,
+            module: "VISITOR",
+            referenceId: consumed.id,
+            priority: "NORMAL",
+          })
+        : Promise.resolve(),
+    ]);
+
+    AdminAlertService.enviar(condominiumId, "visitaSemCodigo", {
+      titulo: "Visita liberada sem código",
+      linhas: [
+        ["Visitante", `${consumed.name}${consumed.document ? ` (doc. ${consumed.document})` : ""}`],
+        ["Unidade", unidade],
+        ["Convidado por", consumed.invitedBy?.user?.name ?? ""],
+        ["Liberado por", authenticatedUser.name ?? ""],
+        ["Motivo", motivo],
+      ],
+    });
+
+    return this.invitationPublicView(consumed);
+  }
+
   async validateInvitation(
     condominiumId,
     token,
@@ -1160,27 +1296,8 @@ class VisitorService extends BaseService {
       throw new ApiError("QR de visitante inválido ou não disponível para este condomínio.", 404);
     }
 
-    if (invitation.invitationStatus === "USED" || invitation.invitationUsedAt) {
-      throw new ApiError("Este QR já foi utilizado.", 409);
-    }
-    if (invitation.invitationStatus === "CANCELED" || invitation.invitationCanceledAt) {
-      throw new ApiError("Este QR foi cancelado.", 409);
-    }
-    if (invitation.invitationStatus === "EXPIRED") {
-      throw new ApiError("Este QR está expirado.", 410);
-    }
-
     const now = new Date();
-    if (!invitation.invitationValidFrom || !invitation.invitationValidUntil) {
-      throw new ApiError("Este QR não possui uma janela de validade utilizável.", 409);
-    }
-    if (now < invitation.invitationValidFrom) {
-      throw new ApiError("Este QR ainda não está dentro do período autorizado.", 409);
-    }
-    if (now > invitation.invitationValidUntil) {
-      await visitorRepository.markInvitationExpired(invitation.id, condominiumId);
-      throw new ApiError("Este QR está expirado.", 410);
-    }
+    await this.assertInvitationUsable(invitation, condominiumId, now);
 
     const consumed = await visitorRepository.consumeInvitation(
       invitation.id,

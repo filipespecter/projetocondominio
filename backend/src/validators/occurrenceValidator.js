@@ -225,6 +225,13 @@ const optionalDateSchema = z
       .regex(
         /^\d{4}-\d{2}-\d{2}$/,
         "A data deve estar no formato YYYY-MM-DD."
+      )
+      // Recusa datas inexistentes (ex.: 31/02), que virariam 03/03.
+      .refine(
+        (value) =>
+          !Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime()) &&
+          new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value,
+        "Data do plantão inválida."
       ),
     z.null(),
     z.literal(""),

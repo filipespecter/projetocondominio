@@ -9,6 +9,9 @@ import apartmentRepository from "../repositories/ApartmentRepository.js";
 
 import { ApiError } from "../utils/ApiError.js";
 
+/** Máximo de moradores ativos por apartamento. */
+export const MAX_RESIDENTS_PER_APARTMENT = 12;
+
 class ResidentService extends BaseService {
   constructor() {
     super(residentRepository);
@@ -287,6 +290,31 @@ class ResidentService extends BaseService {
    *   canViewPackages
    * }
    */
+  /**
+   * Limite de moradores ativos por apartamento.
+   */
+  async validateApartmentCapacity(
+    apartmentId,
+    condominiumId,
+    ignoreResidentId = null
+  ) {
+    const total = await prisma.resident.count({
+      where: {
+        condominiumId,
+        apartmentId,
+        deletedAt: null,
+        ...(ignoreResidentId ? { NOT: { id: ignoreResidentId } } : {}),
+      },
+    });
+
+    if (total >= MAX_RESIDENTS_PER_APARTMENT) {
+      throw new ApiError(
+        `Este apartamento já tem ${MAX_RESIDENTS_PER_APARTMENT} moradores, o limite por unidade. Exclua ou transfira um morador antes de cadastrar outro.`,
+        409
+      );
+    }
+  }
+
   async create(
     condominiumId,
     data,
@@ -301,6 +329,11 @@ class ResidentService extends BaseService {
     }
 
     await this.validateApartment(
+      data.apartmentId,
+      condominiumId
+    );
+
+    await this.validateApartmentCapacity(
       data.apartmentId,
       condominiumId
     );
@@ -369,6 +402,7 @@ class ResidentService extends BaseService {
                 createdUser.id,
 
               whatsappOptIn: data.whatsappOptIn === true,
+              birthDate: data.birthDate,
               residentType,
               isSecondary:data.isSecondary===true,
 
@@ -386,6 +420,14 @@ class ResidentService extends BaseService {
 
               canViewPackages:
                 data.canViewPackages ??
+                true,
+
+              canInviteVisitors:
+                data.canInviteVisitors ??
+                true,
+
+              canRequestServices:
+                data.canRequestServices ??
                 true,
             }
           );
@@ -471,6 +513,14 @@ class ResidentService extends BaseService {
       data.apartmentId ??
       before.apartmentId;
 
+    if (targetApartmentId !== before.apartmentId) {
+      await this.validateApartmentCapacity(
+        targetApartmentId,
+        condominiumId,
+        id
+      );
+    }
+
     await this.validateResponsibility(data,condominiumId,targetApartmentId,id);
     if (data.isPrimary === true) {
       await this.removePreviousPrimary(
@@ -526,6 +576,7 @@ class ResidentService extends BaseService {
      */
     const residentData = {};
     if(data.whatsappOptIn !== undefined) residentData.whatsappOptIn=data.whatsappOptIn;
+    if (data.birthDate !== undefined) residentData.birthDate = data.birthDate;
 
     if (
       data.apartmentId !== undefined
@@ -562,6 +613,20 @@ class ResidentService extends BaseService {
     ) {
       residentData.canViewPackages =
         data.canViewPackages;
+    }
+
+    if (
+      data.canInviteVisitors !== undefined
+    ) {
+      residentData.canInviteVisitors =
+        data.canInviteVisitors;
+    }
+
+    if (
+      data.canRequestServices !== undefined
+    ) {
+      residentData.canRequestServices =
+        data.canRequestServices;
     }
 
     if (
@@ -650,6 +715,12 @@ class ResidentService extends BaseService {
         400
       );
     }
+
+    await this.validateApartmentCapacity(
+      apartmentId,
+      condominiumId,
+      id
+    );
 
     if (before.isPrimary) {
       await this.removePreviousPrimary(

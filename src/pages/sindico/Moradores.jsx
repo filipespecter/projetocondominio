@@ -2,10 +2,13 @@ import { useSearchParams } from "react-router-dom";
 import UnitDirectory, {unitLabel} from "../../components/UnitDirectory.jsx";
 import ResidentAccess from "../../components/ResidentAccess.jsx";
 import ApartmentContacts from "../../components/ApartmentContacts.jsx";
-import { confirmDialog } from "../../components/GlobalDialogs.jsx";
+import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
+import { situacaoIdade, dataISO, dataBR, hojeISO, LIMITE_MORADORES_POR_APARTAMENTO } from "../../utils/idade.js";
 import apartmentApi from "../../Services/apartmentApi";
 import residentApi from "../../Services/residentApi";
+import reservationApi from "../../Services/reservationApi";
+import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -13,12 +16,20 @@ function limparTelefone(valor) {
     .slice(0, 15);
 }
 
+const PERMISSOES_MORADOR = [
+  ["podeReservar", "Reservar áreas comuns"],
+  ["podeAbrirSugestao", "Enviar sugestões e reclamações"],
+  ["podeVisualizarEncomendas", "Ver encomendas e gerar QR de retirada"],
+  ["podeConvidarVisitantes", "Convidar visitantes"],
+  ["podeSolicitarPrestadores", "Solicitar prestadores de serviço"],
+];
+
 function Moradores() {
   const estadoInicialMorador = {
-    id: null, nome: "", apto: "", apartamento: "", telefone: "", documento: "", email: "",
+    id: null, nome: "", apto: "", apartamento: "", telefone: "", documento: "", email: "", dataNascimento: "",
     usuario: "", senha: "", status: "Ativo", tipoMorador: "Proprietário",
     whatsappOptIn: false, moradorPrincipal: false, moradorSecundario:false, perfilMorador: "principal", apartamentoId: null,
-    permissoesMorador: { podeReservar: true, podeAbrirSugestao: true, podeVisualizarEncomendas: true }
+    permissoesMorador: { podeReservar: true, podeAbrirSugestao: true, podeVisualizarEncomendas: true, podeConvidarVisitantes: true, podeSolicitarPrestadores: true }
   };
 
   const [params,setParams]=useSearchParams();
@@ -45,6 +56,24 @@ function Moradores() {
     return { ...ap, bloco: ap.block ?? "", numero: ap.number ?? "", andar: String(ap.floor ?? "") };
   }
 
+  // Morador cadastrado sem acesso: o backend ainda exige um nome de usuário único,
+  // então geramos um interno (nome + unidade + sufixo). O login continua bloqueado
+  // até o síndico liberar em "Acesso do morador".
+  function usuarioAutomatico() {
+    const base = String(novoMorador.nome || "morador").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const nome = [base[0], base.length > 1 ? base[base.length - 1] : null].filter(Boolean).join(".").replace(/[^a-z0-9.]/g, "") || "morador";
+    const ap = apartamentos.find((a) => String(a.id) === String(novoMorador.apartamentoId));
+    const unidade = `${ap?.bloco ?? ""}${ap?.numero ?? ""}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const sufixo = Math.random().toString(36).slice(2, 6);
+    return [nome, unidade, sufixo].filter(Boolean).join(".").slice(0, 60);
+  }
+
+  function hojeLocalISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
   function mapResident(r) {
     const user = r.user ?? r;
     const number = r.apartment?.number ?? r.apartmentNumber ?? "";
@@ -56,6 +85,7 @@ function Moradores() {
       email: user.email ?? r.email ?? "",
       telefone: user.phone ?? r.phone ?? "",
       documento: user.document ?? r.document ?? "",
+      dataNascimento: dataISO(r.birthDate),
       apto: number,
       apartamento: number,
       apartamentoId: r.apartmentId ?? r.apartment?.id ?? null,
@@ -66,7 +96,9 @@ function Moradores() {
       permissoesMorador: {
         podeReservar: r.canReserve !== false,
         podeAbrirSugestao: r.canOpenOccurrence !== false,
-        podeVisualizarEncomendas: r.canViewPackages !== false
+        podeVisualizarEncomendas: r.canViewPackages !== false,
+        podeConvidarVisitantes: r.canInviteVisitors !== false,
+        podeSolicitarPrestadores: r.canRequestServices !== false
       },
       status: statusFront[user.status ?? r.status] ?? user.status ?? r.status ?? "Ativo"
     };
@@ -78,7 +110,7 @@ function Moradores() {
       setMoradores((residents ?? []).map(mapResident));
       setApartamentos((aps ?? []).map(mapApartment));
     } catch (error) {
-      alert(error?.message ?? "Não foi possível carregar moradores.");
+      notify(error?.message ?? "Não foi possível carregar moradores.", "error");
     }
   }
 
@@ -117,18 +149,46 @@ function Moradores() {
     bloco: ap.bloco, numero: ap.numero
   }));
 
+  // Quantos moradores ativos o apartamento já tem (sem contar o que está em edição).
+  function moradoresNoApartamento(apartamentoId) {
+    if (!apartamentoId) return 0;
+    return moradores.filter((m) => String(m.apartamentoId) === String(apartamentoId) && m.id !== editId).length;
+  }
+
+  function apartamentoLotado(apartamentoId) {
+    const original = editId ? moradores.find((m) => m.id === editId) : null;
+    if (original && String(original.apartamentoId) === String(apartamentoId)) return false;
+    return moradoresNoApartamento(apartamentoId) >= LIMITE_MORADORES_POR_APARTAMENTO;
+  }
+
   function selecionarApartamento(valor) {
     const ap = apartamentos.find((a) => String(a.id) === String(valor));
     setNovoMorador((prev) => ({ ...prev, apto: ap?.numero ?? valor, apartamento: ap?.numero ?? valor, apartamentoId: ap?.id ?? null }));
+    if (ap?.id && apartamentoLotado(ap.id)) {
+      notify(`Este apartamento já tem ${LIMITE_MORADORES_POR_APARTAMENTO} moradores, o limite por unidade. Exclua ou transfira um morador antes de cadastrar outro.`, "error");
+    }
   }
 
   function validarMorador() {
-    if (!novoMorador.nome.trim() || !novoMorador.usuario.trim() || !novoMorador.apartamentoId) {
-      alert("Preencha nome, usuário e apartamento.");
+    const precisaUsuario = Boolean(editId) || createAccess;
+    if (!novoMorador.nome.trim() || !novoMorador.apartamentoId || (precisaUsuario && !novoMorador.usuario.trim())) {
+      notify(precisaUsuario ? "Preencha nome, usuário e apartamento." : "Preencha nome e apartamento.", "error");
+      return false;
+    }
+    if (!novoMorador.dataNascimento) {
+      notify("Informe a data de nascimento do morador.", "error");
+      return false;
+    }
+    if (novoMorador.dataNascimento > hojeISO()) {
+      notify("A data de nascimento não pode ser no futuro.", "error");
+      return false;
+    }
+    if (apartamentoLotado(novoMorador.apartamentoId)) {
+      notify(`Este apartamento já tem ${LIMITE_MORADORES_POR_APARTAMENTO} moradores, o limite por unidade.`, "error");
       return false;
     }
     if (!editId && createAccess && String(novoMorador.senha || "").length < 12) {
-      alert("A senha inicial deve possuir pelo menos 12 caracteres.");
+      notify("A senha inicial deve possuir pelo menos 12 caracteres.", "error");
       return false;
     }
     return true;
@@ -140,17 +200,20 @@ function Moradores() {
     const payload = {
       apartmentId: novoMorador.apartamentoId,
       name: novoMorador.nome.trim(),
-      username: novoMorador.usuario.trim(),
+      username: novoMorador.usuario.trim() || usuarioAutomatico(),
       email: novoMorador.email?.trim() || null,
       whatsappOptIn: novoMorador.whatsappOptIn === true,
       phone: novoMorador.telefone?.trim() || null,
       document: novoMorador.documento?.trim() || null,
+      birthDate: novoMorador.dataNascimento,
       residentType: typeBack[novoMorador.tipoMorador] ?? "OWNER",
       isPrimary: Boolean(novoMorador.moradorPrincipal),
       isSecondary:Boolean(novoMorador.moradorSecundario),
       canReserve: novoMorador.permissoesMorador?.podeReservar !== false,
       canOpenOccurrence: novoMorador.permissoesMorador?.podeAbrirSugestao !== false,
       canViewPackages: novoMorador.permissoesMorador?.podeVisualizarEncomendas !== false,
+      canInviteVisitors: novoMorador.permissoesMorador?.podeConvidarVisitantes !== false,
+      canRequestServices: novoMorador.permissoesMorador?.podeSolicitarPrestadores !== false,
       status: statusBack[novoMorador.status] ?? "ACTIVE"
     };
     try {
@@ -160,14 +223,67 @@ function Moradores() {
       await carregar();
       fecharModal(true);
     } catch (error) {
-      alert(error?.message ?? "Erro ao salvar morador.");
+      notify(error?.message ?? "Erro ao salvar morador.", "error");
     } finally { setSaving(false); }
   }
 
+  // Reservas pendentes/aprovadas de hoje em diante feitas no nome do morador.
+  async function reservasAtivasDoMorador(morador) {
+    const userId = morador?.userId ?? morador?.user?.id;
+    if (!userId) return [];
+    try {
+      const resposta = await reservationApi.list();
+      const lista = Array.isArray(resposta) ? resposta : resposta?.items ?? [];
+      const hoje = hojeLocalISO();
+      return lista.filter((r) =>
+        r.requestedByUserId === userId &&
+        ["PENDING", "APPROVED"].includes(r.status) &&
+        String(r.reservationDate ?? r.date ?? "").slice(0, 10) >= hoje
+      );
+    } catch {
+      return [];
+    }
+  }
+
   async function excluirMorador(id) {
-    if (!await confirmDialog("Deseja realmente excluir este morador?")) return;
-    try { await residentApi.remove(id); await carregar(); }
-    catch (error) { alert(error?.message ?? "Não foi possível excluir o morador."); }
+    const morador = moradores.find((m) => m.id === id);
+    if (!await confirmDialog("Deseja realmente excluir este morador?", { title: "Excluir morador", danger: true, confirmText: "Excluir" })) return;
+    const reservas = await reservasAtivasDoMorador(morador);
+    let cancelarReservas = false;
+    if (reservas.length) {
+      const lista = reservas.slice(0, 5).map((r) => {
+        const [a, m, d] = String(r.reservationDate ?? r.date ?? "").slice(0, 10).split("-");
+        return `• ${r.commonArea?.name ?? "Área comum"} em ${d}/${m}/${a}${r.startTime ? ` às ${r.startTime}` : ""}`;
+      }).join("\n");
+      const extra = reservas.length > 5 ? `\n• e mais ${reservas.length - 5}` : "";
+      cancelarReservas = await confirmDialog(
+        `${morador?.nome ?? "Este morador"} possui ${reservas.length} reserva(s) ativa(s):\n${lista}${extra}\n\nDeseja cancelar essas reservas também? Se escolher manter, elas continuam na agenda das áreas comuns.`,
+        { title: "Reservas do morador", confirmText: "Cancelar reservas", cancelText: "Manter reservas" }
+      );
+    }
+    // As reservas são canceladas ANTES de excluir: depois da exclusão o usuário fica
+    // inativo e o backend recusa o aviso de cancelamento ao morador.
+    const falhas = [];
+    if (cancelarReservas) {
+      for (const r of reservas) {
+        try { await reservationApi.cancel(r.id); } catch { falhas.push(r); }
+      }
+    }
+    try {
+      await residentApi.remove(id);
+    } catch (error) {
+      notify(error?.message ?? "Não foi possível excluir o morador.", "error");
+      await carregar();
+      return;
+    }
+    if (cancelarReservas) {
+      notify(falhas.length
+        ? `Morador excluído. ${reservas.length - falhas.length} reserva(s) cancelada(s); ${falhas.length} não puderam ser canceladas — verifique em Reservas.`
+        : `Morador excluído e ${reservas.length} reserva(s) cancelada(s).`, falhas.length ? "error" : "success");
+    } else if (reservas.length) {
+      notify(`Morador excluído. ${reservas.length} reserva(s) mantida(s) na agenda.`, "info");
+    }
+    await carregar();
   }
 
   function editarMorador(morador) {
@@ -176,8 +292,8 @@ function Moradores() {
     setMostrarModal(true);
   }
 
-  function fecharModal(force=false) {
-    if (force !== true && mostrarModal && !window.confirm("Fechar a ficha? Alterações ainda não salvas serão descartadas.")) return;
+  async function fecharModal(force=false) {
+    if (force !== true && mostrarModal && !await confirmDialog("Alterações ainda não salvas serão descartadas.", { title: "Fechar a ficha?" })) return;
     setMostrarModal(false);
     setEditId(null);
     setNovoMorador(estadoInicialMorador);
@@ -209,7 +325,7 @@ function Moradores() {
 
   return (
     <div style={styles.container}>
-      {accessReceipt && <section className="ic-feature-panel" role="status"><h2>Acesso do morador criado</h2><p>Usuário: {accessReceipt.username}</p><p>Senha temporária: {accessReceipt.password}</p><p>Portal: {location.origin}/login/morador. Troca obrigatória no primeiro acesso.</p><button onClick={()=>navigator.clipboard.writeText(`Usuário: ${accessReceipt.username}\nSenha temporária: ${accessReceipt.password}\nPortal: ${location.origin}/login/morador`).catch(()=>alert("Selecione e copie os dados manualmente."))}>Copiar dados</button><button onClick={()=>setAccessReceipt(null)}>Fechar e ocultar senha</button></section>}
+      {accessReceipt && <section className="ic-feature-panel" role="status"><h2>Acesso do morador criado</h2><p>Usuário: {accessReceipt.username}</p><p>Senha temporária: {accessReceipt.password}</p><p>Portal: {location.origin}/login/morador. Troca obrigatória no primeiro acesso.</p><button onClick={()=>navigator.clipboard.writeText(`Usuário: ${accessReceipt.username}\nSenha temporária: ${accessReceipt.password}\nPortal: ${location.origin}/login/morador`).catch(()=>notify("Selecione e copie os dados manualmente.", "info"))}>Copiar dados</button><button onClick={()=>setAccessReceipt(null)}>Fechar e ocultar senha</button></section>}
       
       <section style={styles.hero}>
         <div style={styles.heroLeft}>
@@ -228,8 +344,8 @@ function Moradores() {
 
         <div style={styles.heroRight}>
           <div style={styles.heroCounter}>
-            <strong>{moradores.length}</strong>
-            <span>moradores</span>
+            <strong style={styles.heroCounterNumber}>{moradores.length}</strong>
+            <span style={styles.heroCounterLabel}>{moradores.length === 1 ? "morador" : "moradores"}</span>
           </div>
 
           <button
@@ -269,27 +385,27 @@ function Moradores() {
         </select>
 
         <div style={styles.inlineNumbers}>
-          <span>
+          <span style={styles.inlineChip}>
             <b>{totalAtivos}</b> ativos
           </span>
 
-          <span>
+          <span style={styles.inlineChip}>
             <b>{totalInativos}</b> inativos
           </span>
 
-          <span>
+          <span style={styles.inlineChip}>
             <b>{totalBloqueados}</b> bloqueados
           </span>
 
-          <span>
+          <span style={styles.inlineChip}>
             <b>{apartamentosVinculados}</b> aptos
           </span>
 
-          <span>
+          <span style={styles.inlineChip}>
             <b>{totalPrincipais}</b> principais
           </span>
 
-          <span>
+          <span style={styles.inlineChip}>
             <b>{totalDependentes}</b> dependentes
           </span>
         </div>
@@ -377,7 +493,7 @@ function Moradores() {
                         </span>
                       </div>
 
-                      <p style={styles.residentEmail}>
+                      <p style={styles.residentEmail} title={morador.email || undefined}>
                         {morador.email || "Sem e-mail cadastrado"}
                       </p>
                     </div>
@@ -385,33 +501,47 @@ function Moradores() {
 
                   <div style={styles.residentData}>
                     <div style={styles.dataPill}>
-                      <span>Apto</span>
+                      <span>Apto: </span>
                       <strong>
                         {morador.apto || morador.apartamento || "-"}
                       </strong>
                     </div>
 
                     <div style={styles.dataPill}>
-                      <span>Tipo</span>
+                      <span>Tipo: </span>
                       <strong>
                         {morador.tipoMorador || "Proprietário"}
                       </strong>
                     </div>
 
                     <div style={styles.dataPill}>
-                      <span>Perfil</span>
+                      <span>Perfil: </span>
                       <strong>
                         {morador.moradorPrincipal ? "1º responsável" : morador.moradorSecundario ? "2º responsável" : "Sem ordem de responsabilidade"}
                       </strong>
                     </div>
 
                     <div style={styles.dataPill}>
-                      <span>Telefone</span>
-                      <strong>{morador.telefone || "-"}</strong>
+                      <span>Idade: </span>
+                      {(() => {
+                        const situacao = situacaoIdade(morador.dataNascimento);
+                        if (!situacao) return <strong style={styles.semData}>Data de nascimento não informada</strong>;
+                        return (
+                          <>
+                            <strong title={`Nascimento: ${dataBR(morador.dataNascimento)}`}>{situacao.texto}</strong>
+                            <span style={situacao.menor ? styles.seloMenor : styles.seloMaior}>{situacao.rotulo}</span>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <div style={styles.dataPill}>
-                      <span>Login</span>
+                      <span>Telefone: </span>
+                      <strong>{mascaraTelefone(morador.telefone) || "-"}</strong>
+                    </div>
+
+                    <div style={styles.dataPill}>
+                      <span>Login: </span>
                       <strong>{morador.usuario || "-"}</strong>
                     </div>
                   </div>
@@ -561,17 +691,41 @@ function Moradores() {
                 </select>
               </div>
 
-              <div style={styles.formRow}><label style={styles.label}><input type="checkbox" checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /> Morador autorizou receber avisos de encomendas por WhatsApp neste número</label></div>
+              <div style={styles.formRow}><label style={styles.checkRow}><input type="checkbox" style={styles.checkInput} checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /><span style={styles.checkText}>Morador autorizou receber avisos de encomendas por WhatsApp neste número</span></label></div>
+              <div style={styles.formRow}>
+                <label style={styles.label}>
+                  Data de nascimento *
+                </label>
+
+                <input
+                  type="date"
+                  required
+                  max={hojeISO()}
+                  min="1900-01-01"
+                  value={novoMorador.dataNascimento || ""}
+                  onChange={(e) => setNovoMorador({ ...novoMorador, dataNascimento: e.target.value })}
+                  style={styles.input}
+                />
+                {situacaoIdade(novoMorador.dataNascimento) && (
+                  <small style={styles.idadeDica}>
+                    {situacaoIdade(novoMorador.dataNascimento).texto} ·{" "}
+                    <span style={situacaoIdade(novoMorador.dataNascimento).menor ? styles.seloMenor : styles.seloMaior}>
+                      {situacaoIdade(novoMorador.dataNascimento).rotulo}
+                    </span>
+                  </small>
+                )}
+              </div>
+
               <div style={styles.formRow}>
                 <label style={styles.label}>
                   Telefone
                 </label>
 
                 <input
-                  inputMode="numeric"
-                  maxLength="15"
-                  placeholder="DDD + número, ou DDI + DDD + número"
-                  value={novoMorador.telefone}
+                  inputMode="tel"
+                  maxLength="20"
+                  placeholder="(85) 99999-9999 ou +DDI"
+                  value={mascaraTelefone(novoMorador.telefone)}
                   onChange={(e) =>
                     setNovoMorador({
                       ...novoMorador,
@@ -594,7 +748,7 @@ function Moradores() {
                   onChange={(e) =>
                     setNovoMorador({
                       ...novoMorador,
-                      documento: e.target.value
+                      documento: mascaraDocumento(e.target.value)
                     })
                   }
                   style={styles.input}
@@ -623,13 +777,13 @@ function Moradores() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Usuário de login
+                  Usuário de login{!editId && !createAccess ? " (opcional)" : ""}
                 </label>
 
                 <input
-                  minLength="12"
-                  disabled={!!editId || !createAccess}
-                  placeholder="Ex: joao101"
+                  
+                  disabled={!!editId}
+                  placeholder={!editId && !createAccess ? "Deixe em branco para gerar automaticamente" : "Ex: joao101"}
                   value={novoMorador.usuario}
                   onChange={(e) =>
                     setNovoMorador({
@@ -662,7 +816,33 @@ function Moradores() {
                 />
               </div>
 
-              {!editId && <label style={styles.formRowFull}><input type="checkbox" checked={createAccess} onChange={e=>setCreateAccess(e.target.checked)}/> Criar acesso agora. Desmarcado: salvar somente o cadastro, sem liberar login.</label>}
+              <fieldset style={styles.permissionsBox}>
+                <legend style={styles.permissionsLegend}>Permissões do morador</legend>
+                <p style={styles.permissionsHint}>Desmarque o que este morador não pode fazer no portal. Útil para dependentes.</p>
+                <div style={styles.permissionsGrid}>
+                  {PERMISSOES_MORADOR.map(([chave, rotulo]) => (
+                    <label key={chave} style={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        style={styles.checkInput}
+                        checked={novoMorador.permissoesMorador?.[chave] !== false}
+                        onChange={(e) =>
+                          setNovoMorador({
+                            ...novoMorador,
+                            permissoesMorador: {
+                              ...(novoMorador.permissoesMorador ?? {}),
+                              [chave]: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span style={styles.checkText}>{rotulo}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              {!editId && <label style={{...styles.checkRow, gridColumn: "1 / -1"}}><input type="checkbox" style={styles.checkInput} checked={createAccess} onChange={e=>setCreateAccess(e.target.checked)}/><span style={styles.checkText}><strong>Criar acesso agora.</strong> Desmarcado: salvar somente o cadastro, sem liberar login.</span></label>}
               {editId && <div style={styles.formRowFull}><ResidentAccess key={editId} resident={novoMorador} onChanged={carregar}/></div>}
               <div style={styles.formRowFull}>
                 <label style={styles.label}>
@@ -778,9 +958,31 @@ const styles = {
     background: "rgba(255,255,255,0.13)",
     border: "1px solid rgba(255,255,255,0.18)",
     borderRadius: "26px",
-    padding: "19px 24px",
+    padding: "14px 24px",
     textAlign: "center",
-    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)"
+    boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "4px",
+    minWidth: "110px",
+    color: "#ffffff",
+    userSelect: "none"
+  },
+
+  heroCounterNumber: {
+    fontSize: "30px",
+    lineHeight: 1,
+    fontWeight: "900",
+    color: "#ffffff"
+  },
+
+  heroCounterLabel: {
+    fontSize: "12px",
+    fontWeight: "700",
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: "rgba(255,255,255,0.82)"
   },
 
   heroButton: {
@@ -847,10 +1049,19 @@ const styles = {
 
   inlineNumbers: {
     display: "flex",
-    gap: "10px",
+    gap: "8px",
     flexWrap: "wrap",
+    alignItems: "center",
     fontSize: "12px",
     color: "#4b5563"
+  },
+
+  inlineChip: {
+    background: "var(--ic-primary-soft-3, #f6f1ff)",
+    border: "1px solid var(--ic-primary-soft-2, #ece3fb)",
+    borderRadius: "999px",
+    padding: "6px 11px",
+    whiteSpace: "nowrap"
   },
 
   registry: {
@@ -963,7 +1174,12 @@ const styles = {
   residentEmail: {
     margin: "5px 0 0",
     color: "#6b7280",
-    fontSize: "13px"
+    fontSize: "13px",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    overflowWrap: "normal"
   },
 
   status: {
@@ -979,6 +1195,41 @@ const styles = {
     display: "grid",
     gridTemplateColumns: "1fr",
     gap: "10px"
+  },
+
+  seloMenor: {
+    display: "inline-block",
+    marginLeft: "8px",
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "#fff4e5",
+    color: "#9a5b00",
+    fontSize: "11.5px",
+    fontWeight: "900",
+  },
+
+  seloMaior: {
+    display: "inline-block",
+    marginLeft: "8px",
+    padding: "2px 9px",
+    borderRadius: "999px",
+    background: "var(--ic-primary-soft, #f1e9ff)",
+    color: "var(--ic-primary-dark, #5b21b6)",
+    fontSize: "11.5px",
+    fontWeight: "900",
+  },
+
+  semData: {
+    color: "#9a5b00",
+    fontWeight: "700",
+  },
+
+  idadeDica: {
+    display: "block",
+    marginTop: "6px",
+    color: "#5b5168",
+    fontSize: "12.5px",
+    fontWeight: "700",
   },
 
   dataPill: {
@@ -1126,6 +1377,66 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     gap: "7px"
+  },
+
+  permissionsBox: {
+    gridColumn: "1 / -1",
+    margin: 0,
+    padding: "16px",
+    border: "1px solid var(--ic-primary-soft-2, #ece3fb)",
+    borderRadius: "18px",
+    background: "white",
+    minWidth: 0
+  },
+
+  permissionsLegend: {
+    padding: "0 6px",
+    fontWeight: 800,
+    fontSize: "14px",
+    color: "var(--ic-primary-deep, #4c1d95)"
+  },
+
+  permissionsHint: {
+    margin: "0 0 12px",
+    color: "#6b7280",
+    fontSize: "13px"
+  },
+
+  permissionsGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "10px"
+  },
+
+  checkRow: {
+    display: "flex",
+    alignItems: "flex-start",
+    flexWrap: "nowrap",
+    gap: "10px",
+    padding: "12px 14px",
+    border: "1px solid var(--ic-primary-soft-2, #ece3fb)",
+    borderRadius: "14px",
+    background: "var(--ic-primary-soft-3, #faf7ff)",
+    color: "#374151",
+    fontSize: "13px",
+    lineHeight: 1.45,
+    cursor: "pointer"
+  },
+
+  checkText: {
+    flex: "1 1 auto",
+    minWidth: 0,
+    width: "auto",
+    display: "block"
+  },
+
+  checkInput: {
+    width: "18px",
+    height: "18px",
+    margin: "1px 0 0",
+    flex: "0 0 auto",
+    accentColor: "var(--ic-primary, #7c3aed)",
+    cursor: "pointer"
   },
 
   formRowFull: {

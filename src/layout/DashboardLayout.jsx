@@ -14,6 +14,9 @@ import { contarNaoLidas } from "../Services/notificacaoService";
 import authApi from "../Services/authApi.js";
 import configurationApi from "../Services/configurationApi.js";
 import { buildCondominiumThemeVariables } from "../utils/condominiumTheme.js";
+import { useValidacaoEstilizada } from "../utils/validacaoEstilizada.js";
+import "../styles/sindicoAjustes.css";
+import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
 import NotificationCenter from "../components/NotificationCenter.jsx";
 import GlobalSearch from "../components/GlobalSearch.jsx";
 
@@ -40,6 +43,9 @@ function DashboardLayout() {
   ] = useState(null);
 
   const [themeVariables, setThemeVariables] = useState(() => buildCondominiumThemeVariables());
+
+  // Avisos de campos obrigatórios no padrão visual do sistema (sem balão nativo do navegador).
+  useValidacaoEstilizada();
 
   // Sincroniza o tema salvo sem recriar o layout ou recarregar a página.
   useEffect(() => {
@@ -193,7 +199,7 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="app-dashboard-shell" style={{ ...styles.container, ...themeVariables }}>
+    <div className="app-dashboard-shell ic-sindico-shell" style={{ ...styles.container, ...themeVariables }}>
       
       <NotificationCenter />
 <ResponsiveNavigation><aside ref={sidebarRef} className="app-dashboard-sidebar" style={styles.sidebar}>
@@ -210,7 +216,11 @@ function DashboardLayout() {
                   style={styles.logoImage}
                 />
               ) : (
-                "🏢"
+                <img
+                  src={logoStar}
+                  alt="Star Infinity Code"
+                  style={styles.logoSimbolo}
+                />
               )}
             </div>
 
@@ -538,13 +548,22 @@ const styles = {
     boxShadow:
       "inset 0 0 0 1px rgba(255,255,255,0.14), 0 14px 30px rgba(0,0,0,0.18)",
     backdropFilter: "blur(12px)",
-    overflow: "hidden"
+    overflow: "hidden",
+    flexShrink: 0
   },
 
   logoImage: {
     width: "100%",
     height: "100%",
     objectFit: "cover"
+  },
+
+  logoSimbolo: {
+    width: "100%",
+    height: "100%",
+    objectFit: "contain",
+    padding: "7px",
+    boxSizing: "border-box"
   },
 
   logo: {

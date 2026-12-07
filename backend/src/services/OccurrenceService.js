@@ -1,3 +1,4 @@
+import AdminAlertService from "./AdminAlertService.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
 import NotificationService from "./NotificationService.js";
@@ -50,6 +51,15 @@ class OccurrenceService extends BaseService {
         400
       );
     }
+  }
+
+  /**
+   * Tipos que o morador pode registrar (Reclamação ou Sugestão).
+   */
+  normalizeResidentType(type) {
+    return type === "SUGGESTION"
+      ? "SUGGESTION"
+      : "COMPLAINT";
   }
 
   /**
@@ -505,8 +515,12 @@ class OccurrenceService extends BaseService {
         authenticatedUser
       );
 
+    // Morador registra apenas Reclamação ou Sugestão; outros tipos
+    // (inclusive o padrão "OCCURRENCE" do validador) viram Reclamação.
     const type =
-      data.type ?? "OCCURRENCE";
+      authenticatedUser.role === "RESIDENT"
+        ? this.normalizeResidentType(data.type)
+        : data.type ?? "OCCURRENCE";
 
     const priority =
       data.priority ?? "MEDIUM";
@@ -527,6 +541,21 @@ class OccurrenceService extends BaseService {
     if (resident) {
       apartmentId =
         resident.apartmentId;
+    }
+
+    // O morador só escolhe categoria, tipo (reclamação/sugestão),
+    // prioridade, título e descrição. Responsável, turno e data
+    // de plantão são definidos pela administração.
+    if (
+      authenticatedUser.role ===
+      "RESIDENT"
+    ) {
+      data = {
+        ...data,
+        assignedToUserId: null,
+        shift: null,
+        dutyDate: null,
+      };
     }
 
     if (apartmentId) {
@@ -649,6 +678,25 @@ class OccurrenceService extends BaseService {
       requestContext,
     });
 
+    {
+      const tipos = { OCCURRENCE: "Ocorrência", COMPLAINT: "Reclamação", SUGGESTION: "Sugestão", REQUEST: "Solicitação" };
+      const doMorador = authenticatedUser?.role === "RESIDENT";
+      const evento = doMorador ? "sugestao" : authenticatedUser?.role === "DOORMAN" ? "ocorrencia" : null;
+      if (evento) {
+        AdminAlertService.enviar(condominiumId, evento, {
+          titulo: doMorador ? `${tipos[occurrence.type] ?? "Mensagem"} de morador` : "Ocorrência registrada pela portaria",
+          linhas: [
+            ["Tipo", tipos[occurrence.type] ?? occurrence.type],
+            ["Título", occurrence.title],
+            ["Categoria", occurrence.category],
+            ["Prioridade", { LOW: "Baixa", MEDIUM: "Média", HIGH: "Alta", URGENT: "Urgente" }[occurrence.priority] ?? occurrence.priority],
+            ["Registrado por", authenticatedUser?.name ?? ""],
+            ["Descrição", String(occurrence.description ?? "").slice(0, 600)],
+          ],
+        });
+      }
+    }
+
     return occurrence;
   }
 
@@ -682,8 +730,9 @@ class OccurrenceService extends BaseService {
     }
 
     if (
-      authenticatedUser?.role ===
-        "RESIDENT" &&
+      ["RESIDENT", "DOORMAN"].includes(
+        authenticatedUser?.role
+      ) &&
       before.createdByUserId !==
         authenticatedUser.id
     ) {
@@ -691,6 +740,78 @@ class OccurrenceService extends BaseService {
         "Você não possui permissão para alterar esta ocorrência.",
         403
       );
+    }
+
+    if (
+      authenticatedUser?.role ===
+      "DOORMAN"
+    ) {
+      // A portaria corrige o próprio registro enquanto a
+      // administração ainda não começou a tratar.
+      if (
+        !["NEW", "FORWARDED"].includes(
+          before.status
+        )
+      ) {
+        throw new ApiError(
+          "Este registro já está sendo tratado pela administração e não pode mais ser editado.",
+          409
+        );
+      }
+
+      const permitidosPortaria = [
+        "title",
+        "description",
+        "category",
+        "type",
+        "priority",
+        "apartmentId",
+        "shift",
+        "dutyDate",
+      ];
+
+      data = Object.fromEntries(
+        Object.entries(data ?? {})
+          .filter(([key]) =>
+            permitidosPortaria.includes(key)
+          )
+      );
+    }
+
+    if (
+      authenticatedUser?.role ===
+      "RESIDENT"
+    ) {
+      // Depois que a administração começa a tratar,
+      // o morador não altera mais o registro.
+      if (before.status !== "NEW") {
+        throw new ApiError(
+          "Esta solicitação já está em análise e não pode mais ser editada.",
+          409
+        );
+      }
+
+      const permitidos = [
+        "title",
+        "description",
+        "category",
+        "type",
+        "priority",
+      ];
+
+      data = Object.fromEntries(
+        Object.entries(data ?? {})
+          .filter(([key]) =>
+            permitidos.includes(key)
+          )
+      );
+
+      if (data.type !== undefined) {
+        data.type =
+          this.normalizeResidentType(
+            data.type
+          );
+      }
     }
 
     const updateData = {
@@ -1214,14 +1335,28 @@ class OccurrenceService extends BaseService {
     }
 
     if (
-      authenticatedUser?.role ===
-        "RESIDENT" &&
+      ["RESIDENT", "DOORMAN"].includes(
+        authenticatedUser?.role
+      ) &&
       before.createdByUserId !==
         authenticatedUser.id
     ) {
       throw new ApiError(
         "Você não possui permissão para cancelar esta ocorrência.",
         403
+      );
+    }
+
+    if (
+      authenticatedUser?.role ===
+        "DOORMAN" &&
+      !["NEW", "FORWARDED"].includes(
+        before.status
+      )
+    ) {
+      throw new ApiError(
+        "Este registro já está sendo tratado pela administração e não pode mais ser cancelado.",
+        409
       );
     }
 

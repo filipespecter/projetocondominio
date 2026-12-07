@@ -1,0 +1,24 @@
+/* Preferências: antecedência de reservas e alertas por e-mail */
+.ic-pref-extra { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 2fr); gap: 16px; margin-top: 16px; }
+.ic-pref-box { border: 1px solid var(--ic-primary-border-soft, #e4daf3); border-radius: 18px; background: #fbfaff; padding: 16px 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.ic-pref-box h3 { margin: 0; font-size: 16px; color: #1f1235; }
+.ic-pref-box > p { margin: 0; font-size: 13.5px; color: #5b5168; line-height: 1.45; }
+.ic-pref-field { display: grid; gap: 6px; font-size: 13px; font-weight: 800; color: #3f3552; }
+.ic-pref-field select, .ic-pref-emails input { padding: 11px 12px; border: 1px solid #d8c8ef; border-radius: 12px; font: inherit; font-weight: 600; background: #fff; color: #1f1235; min-width: 0; }
+.ic-pref-emails { display: flex; gap: 8px; flex-wrap: wrap; }
+.ic-pref-emails input { flex: 1 1 220px; }
+.ic-pref-emails button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 800; cursor: pointer; background: var(--ic-primary, #7c3aed); color: #fff; }
+.ic-pref-emails .ic-pref-sec { background: #fff; color: var(--ic-primary-dark, #5b21b6); border: 1px solid var(--ic-primary-border-soft, #e4daf3); }
+.ic-pref-emails button:disabled { opacity: .5; cursor: not-allowed; }
+.ic-pref-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ic-pref-chips li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px; background: var(--ic-primary-soft, #f1e9ff); color: var(--ic-primary-dark, #5b21b6); font-weight: 700; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+.ic-pref-chips button { border: 0; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--ic-primary-dark, #5b21b6); cursor: pointer; font-size: 15px; line-height: 1; }
+.ic-pref-vazio, .ic-pref-dica { color: #6b6079; font-size: 12.5px; }
+.ic-pref-eventos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.ic-pref-evento { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid #e7e0f2; border-radius: 12px; background: #fff; cursor: pointer; }
+.ic-pref-evento input { margin-top: 3px; width: 16px; height: 16px; flex: none; }
+.ic-pref-evento span { display: grid; gap: 2px; }
+.ic-pref-evento strong { font-size: 13.5px; color: #1f1235; }
+.ic-pref-evento small { font-size: 12px; color: #6b6079; }
+.ic-pref-evento-on { border-color: var(--ic-primary, #8b5cf6); background: var(--ic-primary-soft-3, #f6f1ff); }
+@media (max-width: 900px) { .ic-pref-extra { grid-template-columns: 1fr; } }

@@ -24,6 +24,7 @@ import {
   validatePickupCredentialRequest,
   validatePickup,
   validateConfirmPickup,
+  validateManualPickup,
   validateCancelPackage,
 } from "../validators/packageValidator.js";
 
@@ -257,6 +258,27 @@ packageRoutes.post(
  *
  * Busca uma encomenda específica.
  */
+/**
+ * Opção 3 — retirada sem QR/código.
+ * GET  /api/v1/packages/:id/pickup/manual  encomenda + moradores do apartamento
+ * POST /api/v1/packages/:id/pickup/manual  confirma (pessoa + motivo obrigatório)
+ */
+packageRoutes.get(
+  "/:id/pickup/manual",
+  operationalRoles,
+  validatePackageId,
+  (req, res, next) => PackageController.manualPickupInfo(req, res, next)
+);
+
+packageRoutes.post(
+  "/:id/pickup/manual",
+  operationalRoles,
+  validatePackageId,
+  validateManualPickup,
+  packageProofFeature,
+  (req, res, next) => PackageController.confirmManualPickup(req, res, next)
+);
+
 packageRoutes.get(
   "/:id",
   operationalRoles,

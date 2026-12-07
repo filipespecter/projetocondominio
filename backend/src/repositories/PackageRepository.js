@@ -559,6 +559,35 @@ class PackageRepository extends BaseRepository {
     );
   }
 
+  /**
+   * Baixa sem QR/código (opção 3). Só vale para encomenda ainda na portaria.
+   */
+  async confirmManualPickup(id, condominiumId, data) {
+    const result = await this.updateMany(
+      { id, condominiumId, status: "RECEIVED", pickupUsedAt: null, deletedAt: null },
+      {
+        status: "DELIVERED",
+        deliveredAt: new Date(),
+        deliveredByUserId: data.deliveredByUserId,
+        withdrawnBy: this.normalizeOptionalText(data.withdrawnBy),
+        withdrawnDocument: this.normalizeOptionalText(data.withdrawnDocument),
+        withdrawnResidentBlock: this.normalizeOptionalText(data.withdrawnResidentBlock),
+        withdrawnResidentApartment: this.normalizeOptionalText(data.withdrawnResidentApartment),
+        pickupMethod: "MANUAL",
+        pickupReason: this.normalizeOptionalText(data.pickupReason),
+        pickupPersonType: data.pickupPersonType,
+        pickupResidentId: data.pickupResidentId ?? null,
+        pickupUsedAt: new Date(),
+        pickupTokenHash: null,
+        pickupCodeHash: null,
+        deliveryProofFilePath: data.deliveryProofFilePath ?? null,
+        deliveryProofMimeType: data.deliveryProofMimeType ?? null,
+      }
+    );
+    if (result.count === 0) return null;
+    return this.findById(id, condominiumId);
+  }
+
   async confirmPickup(
     id,
     condominiumId,

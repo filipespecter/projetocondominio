@@ -1,0 +1,339 @@
+/* Ajustes visuais exclusivos do painel do Síndico.
+   Tudo fica sob .ic-sindico-shell (classe aplicada apenas no DashboardLayout do Síndico),
+   então Porteiro, Morador e Plataforma não são afetados. */
+
+/* ---------- Acesso do morador (ficha do morador) ---------- */
+.ic-sindico-shell .ic-resident-access{
+  margin:18px 0;
+  padding:18px 20px;
+  border:1px solid var(--ic-primary-soft-2,#ece3fb);
+  border-radius:18px;
+  background:radial-gradient(circle at top right,rgb(var(--ic-primary-bright-rgb,139 92 246) / .08),transparent 40%),#fff;
+  box-shadow:0 8px 20px rgb(var(--ic-primary-deep-rgb,76 29 149) / .05);
+}
+.ic-sindico-shell .ic-resident-access h3{
+  margin:0 0 12px;
+  font-size:16px;
+  font-weight:900;
+  color:var(--ic-primary-strong,#5b21b6);
+}
+.ic-sindico-shell .ic-resident-access p{
+  margin:0 0 8px;
+  font-size:13px;
+  line-height:1.6;
+  color:#5d4a6e;
+}
+.ic-sindico-shell .ic-resident-access p strong{color:#2f1d3a}
+.ic-sindico-shell .ic-resident-access a{color:var(--ic-primary,#7c3aed);font-weight:800}
+.ic-sindico-shell .ic-resident-access p[role=status]:empty{display:none}
+.ic-sindico-shell .ic-resident-access p[role=status]{
+  margin-top:12px;
+  padding:10px 12px;
+  border-radius:12px;
+  background:var(--ic-primary-soft-3,#f6f1ff);
+  color:var(--ic-primary-strong,#5b21b6);
+  font-weight:700;
+}
+.ic-sindico-shell .ic-resident-access label{
+  display:grid;
+  gap:7px;
+  margin-top:14px;
+  font-size:12px;
+  font-weight:800;
+  color:#3b2a4a;
+}
+.ic-sindico-shell .ic-resident-access input{
+  min-height:46px;
+  padding:0 14px;
+  border:1px solid var(--ic-primary-border-soft,#ddd0f0);
+  border-radius:14px;
+  background:#fff;
+  font-size:14px;
+  font-weight:500;
+  outline:none;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+.ic-sindico-shell .ic-resident-access input:focus{
+  border-color:var(--ic-primary,#7c3aed);
+  box-shadow:0 0 0 3px rgb(var(--ic-primary-rgb,124 58 237) / .15);
+}
+.ic-sindico-shell .ic-resident-access .ic-report-shortcuts{margin-top:14px;gap:10px}
+.ic-sindico-shell .ic-resident-access .ic-report-shortcuts button{
+  min-height:44px;
+  padding:10px 16px;
+  border:1px solid var(--ic-primary-border-soft,#ddd0f0);
+  border-radius:14px;
+  background:#fff;
+  color:var(--ic-primary-strong,#5b21b6);
+  font:inherit;
+  font-size:13px;
+  font-weight:800;
+  cursor:pointer;
+  transition:transform .15s ease,box-shadow .15s ease,background .15s ease;
+}
+.ic-sindico-shell .ic-resident-access .ic-report-shortcuts button:nth-child(2){
+  border-color:transparent;
+  background:linear-gradient(135deg,var(--ic-primary-dark,#6d28d9),var(--ic-primary,#7c3aed));
+  color:#fff;
+}
+.ic-sindico-shell .ic-resident-access .ic-report-shortcuts button:not(:disabled):hover{
+  transform:translateY(-1px);
+  box-shadow:0 8px 18px rgb(var(--ic-primary-rgb,124 58 237) / .18);
+}
+.ic-sindico-shell .ic-resident-access .ic-report-shortcuts button:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- Histórico e fechamento (Encomendas / Relatórios) ---------- */
+.ic-sindico-shell .ic-monthly .ic-monthly-actions{gap:12px;margin:14px 0}
+.ic-sindico-shell .ic-monthly .ic-monthly-actions label{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  padding:6px 6px 6px 14px;
+  border:1px solid var(--ic-primary-soft-2,#ece3fb);
+  border-radius:14px;
+  background:#fff;
+  font-size:13px;
+  font-weight:800;
+  color:#3b2a4a;
+}
+.ic-sindico-shell .ic-monthly .ic-monthly-actions select,
+.ic-sindico-shell .ic-monthly .ic-monthly-actions input[type=date]{
+  min-height:38px;
+  padding:0 12px;
+  border:1px solid var(--ic-primary-border-soft,#ddd0f0);
+  border-radius:10px;
+  background:var(--ic-primary-soft-3,#f8f4ff);
+  color:var(--ic-primary-strong,#5b21b6);
+  font:inherit;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+  outline:none;
+}
+.ic-sindico-shell .ic-monthly .ic-monthly-actions select:focus,
+.ic-sindico-shell .ic-monthly .ic-monthly-actions input[type=date]:focus{
+  border-color:var(--ic-primary,#7c3aed);
+  box-shadow:0 0 0 3px rgb(var(--ic-primary-rgb,124 58 237) / .15);
+}
+.ic-sindico-shell .ic-monthly-grid{gap:14px}
+.ic-sindico-shell .ic-monthly-grid>div>span{display:block;margin-top:6px}
+.ic-sindico-shell .ic-monthly-grid>div>p{margin-top:8px}
+
+/* ---------- Campos de arquivo / foto ---------- */
+.ic-sindico-shell main input[type=file]{
+  width:100%;
+  box-sizing:border-box;
+  min-height:56px;
+  padding:9px 12px;
+  border:1.5px dashed var(--ic-primary-border-soft,#d8c8f0);
+  border-radius:14px;
+  background:var(--ic-primary-soft-3,#faf7ff);
+  color:#5d4a6e;
+  font-size:13px;
+  cursor:pointer;
+  transition:border-color .15s ease,background .15s ease;
+}
+.ic-sindico-shell main input[type=file]:hover,
+.ic-sindico-shell main input[type=file]:focus-visible{
+  border-color:var(--ic-primary,#7c3aed);
+  background:#fff;
+  outline:none;
+}
+.ic-sindico-shell main input[type=file]::file-selector-button{
+  margin-right:14px;
+  padding:9px 16px;
+  border:0;
+  border-radius:10px;
+  background:linear-gradient(135deg,var(--ic-primary-dark,#6d28d9),var(--ic-primary,#7c3aed));
+  color:#fff;
+  font:inherit;
+  font-weight:800;
+  cursor:pointer;
+  transition:filter .15s ease;
+}
+.ic-sindico-shell main input[type=file]:hover::file-selector-button{filter:brightness(1.08)}
+.ic-sindico-shell main input[type=file]:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---------- Menu de Configurações (animado) ---------- */
+.ic-sindico-shell .ic-nov-nav{gap:10px}
+.ic-sindico-shell .ic-nov-nav button{
+  transform-origin:left center;
+  transition:transform .2s cubic-bezier(.2,.8,.3,1.2),box-shadow .2s ease,background .2s ease,color .2s ease;
+}
+.ic-sindico-shell .ic-nov-nav button:hover{transform:translateX(3px)}
+.ic-sindico-shell .ic-nov-nav button:active{transform:scale(.97)}
+.ic-sindico-shell .ic-nov-nav button[aria-pressed=true]{
+  transform:scale(1.06);
+  box-shadow:0 10px 22px rgb(var(--ic-primary-rgb,124 58 237) / .28);
+  position:relative;
+  z-index:1;
+}
+@media (max-width:900px){
+  .ic-sindico-shell .ic-nov-nav button{transform-origin:center}
+  .ic-sindico-shell .ic-nov-nav button:hover{transform:none}
+  .ic-sindico-shell .ic-nov-nav button[aria-pressed=true]{transform:translateY(-2px) scale(1.02)}
+}
+@media (prefers-reduced-motion:reduce){
+  .ic-sindico-shell .ic-nov-nav button{transition:none}
+}
+.ic-sindico-shell .ic-nov-nav button,
+.ic-sindico-shell .ic-nov-nav button + button{margin:0}
+
+/* ---------- Responsividade (celular / tablet) ---------- */
+
+/* Sino de notificações fixo não pode cobrir o nome "InfinityCondo" na barra do celular */
+.ic-sindico-shell .ic-mobile-bar{padding-right:78px}
+.ic-sindico-shell .ic-mobile-bar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Busca dentro de cartões (ex.: Avisos): ícone ao lado do texto, não em cima */
+.ic-sindico-shell .ic-nov-card label.ic-pkg-search,
+.ic-sindico-shell label.ic-pkg-search{display:flex;align-items:center;gap:9px}
+
+/* Dashboard: cartões de indicadores sem quebrar palavras no meio ("Apartament-os") */
+.ic-sindico-shell .ic-dr-metric h3{overflow-wrap:normal;hyphens:auto}
+@media (max-width:480px){
+  .ic-sindico-shell .ic-dash-reference .ic-dr-metric{flex-direction:column;align-items:flex-start;gap:8px}
+  .ic-sindico-shell .ic-dash-reference .ic-dr-metric>span{width:34px;height:34px}
+  .ic-sindico-shell .ic-dash-reference .ic-dr-metric strong{font-size:24px}
+}
+
+/* Financeiro: filtros empilhados no celular */
+@media (max-width:640px){
+  .ic-sindico-shell .ic-fin-filtros{display:grid!important;grid-template-columns:1fr 1fr;align-items:end}
+  .ic-sindico-shell .ic-fin-filtros>label{display:grid;gap:6px;min-width:0}
+  .ic-sindico-shell .ic-fin-filtros>label:nth-of-type(3),
+  .ic-sindico-shell .ic-fin-filtros>div{grid-column:1/-1}
+  .ic-sindico-shell .ic-fin-filtros input,
+  .ic-sindico-shell .ic-fin-filtros select{width:100%;min-width:0;margin-top:0!important}
+  .ic-sindico-shell .ic-fin-filtros>label>div{display:flex;gap:8px;margin-top:0}
+  .ic-sindico-shell .ic-fin-filtros>label>div>input{flex:1}
+  .ic-sindico-shell .ic-fin-filtros>div{display:flex;gap:8px}
+  .ic-sindico-shell .ic-fin-filtros>div>button{flex:1}
+}
+
+/* Tablet (761–1024px): menu lateral vira gaveta (igual ao celular) para o conteúdo
+   usar a largura toda. Antes o menu fixo de ~244px espremia formulários e cartões. */
+@media (min-width:761px) and (max-width:1024px){
+  .app-dashboard-shell.ic-sindico-shell{flex-direction:column!important;align-items:stretch!important}
+  .ic-sindico-shell .ic-navigation{display:block;width:100%}
+  .ic-sindico-shell .ic-mobile-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    position:sticky;top:0;z-index:1100;width:100%;box-sizing:border-box;
+    padding:10px 78px 10px 20px;background:var(--ic-primary-deep);color:#fff;
+  }
+  .ic-sindico-shell .ic-mobile-bar button{min-height:44px;padding:8px 14px;border:1px solid #ffffff66;background:transparent;color:#fff;border-radius:10px;cursor:pointer}
+  .ic-sindico-shell .ic-navigation .app-dashboard-sidebar{
+    position:fixed!important;inset:0 auto 0 0!important;
+    width:min(86vw,320px)!important;min-width:0!important;
+    height:100dvh!important;max-height:100dvh!important;min-height:0!important;
+    overflow-y:auto;z-index:1250;
+    transform:translateX(-105%);visibility:hidden;transition:transform .2s ease;
+  }
+  .ic-sindico-shell .ic-navigation .app-dashboard-sidebar.is-open{transform:translateX(0);visibility:visible}
+  .ic-sindico-shell .ic-navigation-backdrop{display:block;position:fixed;inset:0;z-index:1240;width:100%;height:100%;border:0;background:#10082088}
+  .ic-sindico-shell .app-dashboard-content{width:100%!important;margin:0!important;padding:24px!important}
+}
+
+/* Financeiro: filtros com rótulo em cima e busca sem espremer (todas as larguras) */
+.ic-sindico-shell .ic-fin-filtros>label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#3b2a4a}
+.ic-sindico-shell .ic-fin-filtros>label input,
+.ic-sindico-shell .ic-fin-filtros>label select{margin-top:0!important}
+.ic-sindico-shell .ic-fin-filtros>label:nth-of-type(3){flex:1 1 280px!important;min-width:240px}
+.ic-sindico-shell .ic-fin-filtros>label>div{flex-wrap:nowrap!important}
+.ic-sindico-shell .ic-fin-filtros>label>div>input{flex:1 1 auto;min-width:0}
+.ic-sindico-shell .ic-fin-filtros>label>div>button{flex:0 0 auto}
+@media (max-width:640px){
+  .ic-sindico-shell .ic-fin-filtros>label:nth-of-type(3){min-width:0}
+}
+
+/* Dashboard: com o menu lateral aberto, 4 indicadores por painel ficavam estreitos
+   e quebravam as palavras ("Apar-ta-men-tos"). Até 1600px usa 2 por linha. */
+@media (min-width:481px) and (max-width:1600px){
+  .ic-sindico-shell .ic-dash-reference .ic-dr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ---------- Financeiro ---------- */
+.ic-sindico-shell .ic-fin-abas a{
+  text-decoration:none!important;display:inline-flex;align-items:center;justify-content:center;
+  min-height:40px;padding:8px 18px;border-radius:12px;font-weight:800;font-size:14px;
+  transition:transform .15s ease,box-shadow .15s ease;
+}
+.ic-sindico-shell .ic-fin-abas a:hover{transform:translateY(-1px)}
+.ic-sindico-shell .ic-fin-abas a[aria-current=page]{box-shadow:0 8px 18px rgb(var(--ic-primary-rgb,124 58 237) / .22)}
+
+/* Tabela de lançamentos */
+.ic-sindico-shell .ic-fin-tabela-wrap{overflow-x:auto;margin-top:6px}
+.ic-sindico-shell .ic-fin-tabela{border-collapse:separate!important;border-spacing:0}
+.ic-sindico-shell .ic-fin-tabela th{
+  text-align:left;padding:11px 14px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  color:#7c6b8f;background:var(--ic-primary-soft-3,#f8f4ff);border-bottom:1px solid var(--ic-primary-soft-2,#ece3fb);white-space:nowrap;
+}
+.ic-sindico-shell .ic-fin-tabela th:first-child{border-radius:12px 0 0 12px}
+.ic-sindico-shell .ic-fin-tabela th:last-child{border-radius:0 12px 12px 0}
+.ic-sindico-shell .ic-fin-tabela td{padding:14px;border-bottom:1px solid #f1ecf8;vertical-align:middle;color:#3b2a4a}
+.ic-sindico-shell .ic-fin-tabela tbody tr{transition:background .15s ease}
+.ic-sindico-shell .ic-fin-tabela tbody tr:hover{background:#fcfaff}
+.ic-sindico-shell .ic-fin-tabela tbody tr:last-child td{border-bottom:0}
+.ic-sindico-shell .ic-fin-tabela .ic-fin-num{text-align:right;white-space:nowrap}
+.ic-sindico-shell .ic-fin-tabela .ic-fin-acoes{text-align:right;width:1%;white-space:nowrap}
+.ic-sindico-shell .ic-fin-botoes{display:inline-flex;gap:6px;justify-content:flex-end}
+.ic-sindico-shell .ic-fin-btn{
+  margin:0!important;border:1px solid var(--ic-primary-soft-2,#ece3fb);background:#fff;color:var(--ic-primary-strong,#5b21b6);
+  padding:7px 12px;border-radius:10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+.ic-sindico-shell .ic-fin-btn:hover{background:var(--ic-primary-soft-3,#f8f4ff);border-color:var(--ic-primary-border-soft,#ddd0f0)}
+.ic-sindico-shell .ic-fin-btn-perigo{color:#b91c1c;border-color:#fecaca;background:#fff5f5}
+.ic-sindico-shell .ic-fin-btn-perigo:hover{background:#fee2e2;border-color:#fca5a5}
+
+/* No celular a tabela vira cartões, um por lançamento */
+@media (max-width:760px){
+  .ic-sindico-shell .ic-fin-tabela,
+  .ic-sindico-shell .ic-fin-tabela tbody{display:block!important;width:100%}
+  .ic-sindico-shell .ic-fin-tabela thead{display:none}
+  .ic-sindico-shell .ic-fin-tabela tr{
+    display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:14px;margin-bottom:10px;
+    border:1px solid var(--ic-primary-soft-2,#ece3fb);border-radius:16px;background:#fff;
+  }
+  .ic-sindico-shell .ic-fin-tabela td{display:block;padding:0!important;border:0!important;max-width:none!important;text-align:left!important;width:auto!important}
+  .ic-sindico-shell .ic-fin-tabela td::before{
+    content:attr(data-label);display:block;margin-bottom:3px;font-size:10px;font-weight:800;
+    letter-spacing:.05em;text-transform:uppercase;color:#9a89ad;
+  }
+  .ic-sindico-shell .ic-fin-tabela td[data-label="Descrição"]{grid-column:1/-1;order:-1;font-size:15px}
+  .ic-sindico-shell .ic-fin-tabela td[data-label="Descrição"]::before{display:none}
+  .ic-sindico-shell .ic-fin-tabela td.ic-fin-acoes{grid-column:1/-1;padding-top:10px!important;border-top:1px solid #f1ecf8!important}
+  .ic-sindico-shell .ic-fin-tabela td.ic-fin-acoes::before{display:none}
+  .ic-sindico-shell .ic-fin-botoes{display:flex;width:100%}
+  .ic-sindico-shell .ic-fin-btn{flex:1;padding:10px 12px}
+}
+
+/* ---------- BI Analytics / BI Monitor ---------- */
+/* Com o menu lateral aberto (1025–1599px), 6 indicadores por linha ficavam estreitos
+   e quebravam as palavras ("Morador-es cadastra-dos"). Passa a 3 por linha. */
+@media (min-width:1025px) and (max-width:1599px){
+  .ic-sindico-shell .ic-v2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .ic-sindico-shell .ic-monitor-cards{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+.ic-sindico-shell .ic-v2-kpis h2,
+.ic-sindico-shell .ic-monitor-cards h2{overflow-wrap:normal;hyphens:auto}
+/* Celular: títulos dos cartões do Monitor estavam com 18px e quebravam ("Encomenda-s") */
+@media (max-width:600px){
+  .ic-sindico-shell .ic-monitor-command .ic-monitor-metric h2{font-size:12px!important;line-height:1.35}
+}
+@media (max-width:1024px){
+  .ic-sindico-shell .ic-monitor-command .ic-monitor-chart{height:300px}
+}
+.ic-sindico-shell .ic-fin-overlay{z-index:1300!important}
+.ic-sindico-shell .ic-fin-modal-erro,
+.ic-sindico-shell .ic-fin-cat-form{flex-wrap:nowrap!important}
+.ic-sindico-shell .ic-fin-modal-erro>button{flex:0 0 auto}
+.ic-sindico-shell .ic-fin-cat-form>input{min-width:0}
+.ic-sindico-shell .ic-fin-cat-form>button{flex:0 0 auto;white-space:nowrap}
+.ic-sindico-shell .ic-fin-tabela .ic-fin-desc{min-width:180px}
+.ic-sindico-shell .ic-fin-btn{white-space:nowrap}
+@media (max-width:760px){
+  .ic-sindico-shell .ic-fin-tabela .ic-fin-desc{min-width:0}
+  .ic-sindico-shell .ic-fin-botoes{flex-wrap:wrap}
+  .ic-sindico-shell .ic-fin-btn{flex:1 1 auto}
+}

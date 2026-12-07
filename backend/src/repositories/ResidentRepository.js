@@ -23,6 +23,7 @@ class ResidentRepository extends BaseRepository {
       document: true,
       role: true,
       status: true,
+      loginEnabled: true,
       mustChangePassword: true,
       lastLoginAt: true,
       lastLogoutAt: true,
@@ -280,6 +281,8 @@ class ResidentRepository extends BaseRepository {
         whatsappOptIn: data.whatsappOptIn === true,
         residentType:
           data.residentType ?? "OWNER",
+        birthDate:
+          data.birthDate ? new Date(`${data.birthDate}T00:00:00Z`) : null,
         isPrimary:
           data.isPrimary ?? false,
         isSecondary: data.isSecondary===true,
@@ -289,6 +292,10 @@ class ResidentRepository extends BaseRepository {
           data.canOpenOccurrence ?? true,
         canViewPackages:
           data.canViewPackages ?? true,
+        canInviteVisitors:
+          data.canInviteVisitors ?? true,
+        canRequestServices:
+          data.canRequestServices ?? true,
       },
       {
         include: this.defaultInclude,
@@ -323,6 +330,10 @@ class ResidentRepository extends BaseRepository {
         data.residentType;
     }
 
+    if (data.birthDate !== undefined) {
+      updateData.birthDate = data.birthDate ? new Date(`${data.birthDate}T00:00:00Z`) : null;
+    }
+
     if(data.isSecondary!==undefined) updateData.isSecondary=data.isSecondary;
     if (
       data.isPrimary !== undefined
@@ -353,6 +364,24 @@ class ResidentRepository extends BaseRepository {
       updateData.canViewPackages =
         Boolean(
           data.canViewPackages
+        );
+    }
+
+    if (
+      data.canInviteVisitors !== undefined
+    ) {
+      updateData.canInviteVisitors =
+        Boolean(
+          data.canInviteVisitors
+        );
+    }
+
+    if (
+      data.canRequestServices !== undefined
+    ) {
+      updateData.canRequestServices =
+        Boolean(
+          data.canRequestServices
         );
     }
 
@@ -506,6 +535,26 @@ class ResidentRepository extends BaseRepository {
         );
     }
 
+    if (
+      permissions.canInviteVisitors !==
+      undefined
+    ) {
+      updateData.canInviteVisitors =
+        Boolean(
+          permissions.canInviteVisitors
+        );
+    }
+
+    if (
+      permissions.canRequestServices !==
+      undefined
+    ) {
+      updateData.canRequestServices =
+        Boolean(
+          permissions.canRequestServices
+        );
+    }
+
     const result =
       await this.updateMany(
         {
@@ -548,6 +597,8 @@ class ResidentRepository extends BaseRepository {
           canReserve: false,
           canOpenOccurrence: false,
           canViewPackages: false,
+          canInviteVisitors: false,
+          canRequestServices: false,
           deletedAt: new Date(),
         }
       );

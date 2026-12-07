@@ -6,11 +6,13 @@ import MonthlyClosure from "../../components/MonthlyClosure.jsx";
 import "./EncomendasReferencia.css";
 import api from "../../Services/api.js";
 import OperationalHistoryTools from "../../components/OperationalHistoryTools.jsx";
+import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
 import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
-import { confirmDialog } from "../../components/GlobalDialogs.jsx";
+import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useRef, useState } from "react";
 import packageApi from "../../Services/packageApi.js";
+import { rotuloUnidade } from "../../utils/unidade.js";
 
 function Encomendas() {
   const estadoInicialEncomenda = {
@@ -115,6 +117,10 @@ function Encomendas() {
         resident?.apartment?.number ??
         resident?.apartamento ??
         "",
+      unidade:
+        rotuloUnidade(item.apartment ?? resident?.apartment) ||
+        resident?.unidade ||
+        "",
       apartamentoId:
         item.apartmentId ??
         item.apartment?.id ??
@@ -188,6 +194,8 @@ function Encomendas() {
       apartamento:
         r.apartment?.number ??
         "",
+      unidade:
+        rotuloUnidade(r.apartment),
       apto:
         r.apartment?.number ??
         "",
@@ -281,6 +289,8 @@ function Encomendas() {
           morador.nome,
         apartamento:
           morador.apartamento,
+        unidade:
+          morador.unidade,
         apartamentoId:
           morador.apartamentoId,
       })
@@ -292,8 +302,8 @@ function Encomendas() {
       !novaEncomenda.apartamentoId ||
       novaEncomenda.descricao.trim().length < 2
     ) {
-      alert(
-        "Selecione o morador/apartamento e informe a descrição."
+      notify(
+        "Selecione o morador/apartamento e informe a descrição.", "error"
       );
       return;
     }
@@ -328,15 +338,15 @@ function Encomendas() {
         );
       } else {
         const received = await packageApi.createReceived(payload);
-        const warning=packageNotificationWarning(received); if(warning) alert(warning);
+        const warning=packageNotificationWarning(received); if(warning) notify(warning, "info");
       }
 
       await carregar();
       fecharModal();
     } catch (error) {
-      alert(
+      notify(
         error?.message ??
-        "Não foi possível salvar a encomenda."
+        "Não foi possível salvar a encomenda.", "error"
       );
     }
   }
@@ -365,9 +375,9 @@ function Encomendas() {
       await packageApi.remove(id);
       await carregar();
     } catch (error) {
-      alert(
+      notify(
         error?.message ??
-        "Não foi possível excluir a encomenda."
+        "Não foi possível excluir a encomenda.", "error"
       );
     }
   }
@@ -421,8 +431,9 @@ function Encomendas() {
           <div className="ic-pkg-filters">
             <label className="ic-pkg-search"><FiSearch aria-hidden="true"/><input aria-label="Buscar unidade, morador ou encomenda" placeholder="Buscar unidade, morador ou encomenda..." value={busca} onChange={e=>{setBusca(e.target.value);setUnitPage(1);setBlock("");}}/></label>
             <select aria-label="Bloco" value={block} onChange={e=>{setBlock(e.target.value);setUnitPage(1);}}><option value="">Todos os blocos</option>{blocks.map(b=><option key={b} value={b}>{blockName(b)}</option>)}</select>
-            <select aria-label="Situação" value={filtroStatus} onChange={e=>{setFiltroStatus(e.target.value);setBlock("");setUnitPage(1);}}><option value="Pendentes">Com pendências</option><option value="Todos">Todas as situações</option><option value="Recebido">Recebidas</option><option value="Entregue">Retiradas</option><option value="Atrasado">Atrasadas</option></select>
+            <select aria-label="Situação" value={filtroStatus} onChange={e=>{setFiltroStatus(e.target.value);setBlock("");setUnitPage(1);}}><option value="Pendentes">Com pendências</option><option value="Todos">Todas as situações</option><option value="Recebido">Recebidas</option><option value="Entregue">Retiradas</option><option value="Atrasado">Atrasadas</option><option value="SemCodigo">Retiradas sem código</option></select>
           </div>
+{filtroStatus==="SemCodigo"?<RetiradasSemCodigo/>:<>
           <h2 className="ic-pkg-section-title"><HiOutlineOfficeBuilding/> Unidades com encomendas</h2>
           <div className="ic-pkg-unit-grid">{filteredUnits.slice((current-1)*9,current*9).map(unit=><article key={unit.id} className="ic-pkg-unit">
             <div className="ic-pkg-unit-head"><span className="ic-pkg-icon"><HiOutlineOfficeBuilding/></span><div><h3>Apartamento {unit.number}</h3><p>{blockName(unit.block)}</p></div><span className="ic-pkg-tag">{unit.pending??0} {(unit.pending??0)===1?"pendente":"pendentes"}</span></div>
@@ -430,7 +441,7 @@ function Encomendas() {
             <button type="button" className="ic-pkg-primary" onClick={()=>openUnit(unit)}>Ver encomendas <FiArrowRight/></button>
           </article>)}</div>
           {!filteredUnits.length&&<p className="ic-pkg-empty">{unitOverview?"Nenhuma unidade corresponde aos filtros.":"Carregando unidades…"}</p>}
-          {pages>1&&<nav className="ic-pkg-pagination" aria-label="Páginas de unidades"><button type="button" disabled={current===1} onClick={()=>setUnitPage(current-1)}>‹ Anterior</button>{pageNumbers.map((n,i)=><span key={n}>{i>0&&n-pageNumbers[i-1]>1&&<span aria-hidden="true"> … </span>}<button type="button" aria-current={n===current?"page":undefined} aria-label={`Página ${n}`} onClick={()=>setUnitPage(n)}>{n}</button></span>)}<button type="button" disabled={current===pages} onClick={()=>setUnitPage(current+1)}>Próxima ›</button></nav>}
+          {pages>1&&<nav className="ic-pkg-pagination" aria-label="Páginas de unidades"><button type="button" disabled={current===1} onClick={()=>setUnitPage(current-1)}>‹ Anterior</button>{pageNumbers.map((n,i)=><span key={n}>{i>0&&n-pageNumbers[i-1]>1&&<span aria-hidden="true"> … </span>}<button type="button" aria-current={n===current?"page":undefined} aria-label={`Página ${n}`} onClick={()=>setUnitPage(n)}>{n}</button></span>)}<button type="button" disabled={current===pages} onClick={()=>setUnitPage(current+1)}>Próxima ›</button></nav>}</>}
         </div>
       </section> : <section className="ic-pkg-panel">
         <header className="ic-pkg-breadcrumb">Encomendas / {blockName(activeUnit.block)} / Apartamento {activeUnit.number}</header>
@@ -441,12 +452,12 @@ function Encomendas() {
           {historyMonth&&<label className="ic-pkg-history-month">Mês do histórico <input type="month" value={historyMonth} onChange={e=>{if(e.target.value){setHistoryMonth(e.target.value);setHistoryPage(1);}}}/></label>}
           <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Encomenda</th><th>Morador</th><th>Recebida em</th><th>Aviso</th><th>Ações</th></tr></thead>
           <tbody>{encomendasFiltradas.map(e=><tr key={e.id}>
-            <td data-label="Encomenda"><span className="ic-pkg-description"><FiPackage/><strong>{e.descricao}</strong></span><small>{e.status}{e.codigoRastreio?` · ${e.codigoRastreio}`:""}</small></td>
+            <td data-label="Encomenda"><span className="ic-pkg-description"><FiPackage/><strong>{e.descricao}</strong></span><small>{e.status}{e.pickupMethod==="MANUAL"?" · retirada sem código":""}{e.codigoRastreio?` · ${e.codigoRastreio}`:""}</small></td>
             <td data-label="Morador">{e.morador}</td>
             <td data-label="Recebida em">{date(e.receivedAt)}</td>
             <td data-label="Aviso">{e.notices?.length?e.notices.map(n=><div key={n.channel} className={n.status==="FAILED"?"ic-pkg-failed":undefined}>{n.status==="FAILED"?<FiAlertTriangle/>:n.channel==="EMAIL"?<FiMail/>:<FaWhatsapp/>} {n.channel==="EMAIL"?"E-mail":"WhatsApp"} {n.uncertain?"com resultado incerto":noticeLabels[n.status]}</div>):e.status==="Recebido"?<span><FiClock/> Aguardando envio</span>:"—"}</td>
             <td data-label="Ações"><div className="ic-pkg-row-actions">
-              {e.status==="Recebido"&&<><PackageNoticeButton id={e.id} compact icon={<FiSend aria-hidden="true"/>}/><details className="ic-pkg-action-menu"><summary>✓ Validar retirada</summary><div><button type="button" onClick={()=>setPickup({id:e.id,method:"CODE"})}>Usar código</button><button type="button" onClick={()=>setPickup({id:e.id,method:"QR"})}>Escanear QR</button></div></details></>}
+              {e.status==="Recebido"&&<><PackageNoticeButton id={e.id} compact icon={<FiSend aria-hidden="true"/>}/><details className="ic-pkg-action-menu"><summary>✓ Validar retirada</summary><div><button type="button" onClick={()=>setPickup({id:e.id,method:"CODE"})}>Usar código</button><button type="button" onClick={()=>setPickup({id:e.id,method:"QR"})}>Escanear QR</button><button type="button" onClick={()=>setPickup({id:e.id,method:"MANUAL"})}>Sem código</button></div></details></>}
               <details className="ic-pkg-action-menu"><summary aria-label="Mais ações">•••</summary><div><small>Transportadora: {e.transportadora||"Não informada"} · Retirada: {e.retiradaEm||"Pendente"}</small><button type="button" onClick={()=>editarEncomenda(e)}>Editar</button><button type="button" onClick={()=>excluirEncomenda(e.id)}>Excluir</button></div></details>
             </div></td>
           </tr>)}</tbody></table>{!encomendasFiltradas.length&&<p className="ic-pkg-empty">Nenhuma encomenda nesta visão.</p>}</div>
@@ -514,8 +525,7 @@ function Encomendas() {
                           key={morador.id}
                           value={morador.id}
                         >
-                          {morador.nome} - Apto{" "}
-                          {morador.apartamento || morador.apto}
+                          {morador.nome} - {morador.unidade || `Apto ${morador.apartamento || morador.apto}`}
                         </option>
                       ))}
                     </select>
@@ -543,11 +553,12 @@ function Encomendas() {
                     placeholder="Apartamento"
                     inputMode="numeric"
                                         maxLength="6"
-                    value={novaEncomenda.apartamento}
+                    value={moradores.length > 0 ? (novaEncomenda.unidade || novaEncomenda.apartamento) : novaEncomenda.apartamento}
                     onChange={(e) =>
                       setNovaEncomenda({
                         ...novaEncomenda,
-                        apartamento: e.target.value.replace(/\\D/g, "").slice(0, 6)
+                        apartamento: e.target.value.replace(/\D/g, "").slice(0, 6),
+                        unidade: ""
                       })
                     }
                     style={styles.input}

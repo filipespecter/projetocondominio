@@ -1,4 +1,4 @@
-import {operationEvents,operationPage,feedState,clearFeed} from "../services/OperationalReviewService.js";
+import {operationEvents,manualPickups,operationPage,feedState,clearFeed} from "../services/OperationalReviewService.js";
 import {requireTrustedOrigin} from "../middlewares/securityMiddleware.js";
 import { Router } from "express";
 
@@ -16,6 +16,7 @@ const doormanOnly = authorizeRoles("DOORMAN");
 const residentOnly = authorizeRoles("RESIDENT");
 
 const respondReview=fn=>async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await fn(req)});}catch(e){next(e);}};
+dashboardRoutes.get("/operations/packages/manual-pickups",managerRoles,respondReview(req=>manualPickups(req.user,req.query)));
 dashboardRoutes.get("/operations/:kind/events",managerRoles,respondReview(req=>operationEvents(req.user,req.params.kind,req.query)));
 dashboardRoutes.get("/operations/:kind",managerRoles,respondReview(req=>operationPage(req.user,req.params.kind,req.query)));
 dashboardRoutes.get("/feed-state",managerRoles,respondReview(req=>feedState(req.user)));
