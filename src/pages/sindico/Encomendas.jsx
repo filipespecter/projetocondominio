@@ -7,6 +7,7 @@ import "./EncomendasReferencia.css";
 import api from "../../Services/api.js";
 import OperationalHistoryTools from "../../components/OperationalHistoryTools.jsx";
 import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
+import PlantaoPorteiros from "../../components/PlantaoPorteiros.jsx";
 import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
@@ -466,7 +467,7 @@ function Encomendas() {
         </div>
       </section>}
       {(closureOpen||activeUnit)&&<div id="encomendas-fechamento" className="ic-pkg-closure"><MonthlyClosure embedded/></div>}
-      <details className="ic-pkg-operator"><summary>Acompanhamento dos operadores</summary><OperationalHistoryTools kind="packages" month={historyMonth} onMonth={value=>{setHistoryMonth(value);setFiltroStatus(value?"Todos":"Pendentes");}} page={historyPage} onPage={setHistoryPage} total={historyTotal} updatedAt={historyUpdated} showPagination={false}/></details>
+      <details className="ic-pkg-operator"><summary>Acompanhamento dos operadores</summary><OperationalHistoryTools kind="packages" month={historyMonth} onMonth={value=>{setHistoryMonth(value);setFiltroStatus(value?"Todos":"Pendentes");}} page={historyPage} onPage={setHistoryPage} total={historyTotal} updatedAt={historyUpdated} showPagination={false}/><PlantaoPorteiros/></details>
       {liveError&&<p role="alert" className="ic-pkg-failed">{liveError} Os dados podem estar desatualizados.</p>}
       {pickup&&<PackagePickupModal method={pickup.method} expectedPackageId={pickup.id} onClose={()=>setPickup(null)} onCompleted={carregar}/>}
       {mostrarModal && (
