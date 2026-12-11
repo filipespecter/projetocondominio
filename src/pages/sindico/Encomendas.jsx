@@ -5,7 +5,6 @@ import { HiOutlineOfficeBuilding } from "react-icons/hi";
 import MonthlyClosure from "../../components/MonthlyClosure.jsx";
 import "./EncomendasReferencia.css";
 import api from "../../Services/api.js";
-import OperationalHistoryTools from "../../components/OperationalHistoryTools.jsx";
 import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
 import PlantaoPorteiros from "../../components/PlantaoPorteiros.jsx";
 import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
@@ -45,7 +44,6 @@ function Encomendas() {
   const [historyMonth,setHistoryMonth]=useState("");
   const [historyPage,setHistoryPage]=useState(1);
   const [historyTotal,setHistoryTotal]=useState(0);
-  const [historyUpdated,setHistoryUpdated]=useState(null);
   const [liveError,setLiveError]=useState("");
 
 
@@ -221,7 +219,7 @@ function Encomendas() {
 
       if(request!==liveRequest.current)return;
       setUnitOverview(activeUnit?null:packageData.data);
-      setHistoryTotal(packageData.data.total);setHistoryUpdated(packageData.data.refreshedAt);setLiveError("");
+      setHistoryTotal(packageData.data.total);setLiveError("");
       const mappedResidents =
         (residentData ?? []).map(
           mapResident
@@ -467,7 +465,7 @@ function Encomendas() {
         </div>
       </section>}
       {(closureOpen||activeUnit)&&<div id="encomendas-fechamento" className="ic-pkg-closure"><MonthlyClosure embedded/></div>}
-      <details className="ic-pkg-operator"><summary>Acompanhamento dos operadores</summary><OperationalHistoryTools kind="packages" month={historyMonth} onMonth={value=>{setHistoryMonth(value);setFiltroStatus(value?"Todos":"Pendentes");}} page={historyPage} onPage={setHistoryPage} total={historyTotal} updatedAt={historyUpdated} showPagination={false}/><PlantaoPorteiros/></details>
+      <PlantaoPorteiros/>
       {liveError&&<p role="alert" className="ic-pkg-failed">{liveError} Os dados podem estar desatualizados.</p>}
       {pickup&&<PackagePickupModal method={pickup.method} expectedPackageId={pickup.id} onClose={()=>setPickup(null)} onCompleted={carregar}/>}
       {mostrarModal && (
