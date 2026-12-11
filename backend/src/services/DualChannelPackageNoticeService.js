@@ -65,7 +65,7 @@ export class DualChannelPackageNoticeService {
       const person = recipients.find(r => r.key === key);
       const address = person && (channel === "EMAIL" ? person.email : person.phone);
       if (!address) {
-        await this.db.auditLog.create({ data: { condominiumId: user.condominiumId, userId: user.id, userName: user.name, userRole: user.role, action: "SEND_FAILED", module: "COMMUNICATION", referenceId: id, details: `${channel}: destinatário ausente ou sem autorização. Nenhum envio neste canal.` } });
+        await this.db.auditLog.create({ data: { condominiumId: user.condominiumId, userId: user.id, userName: user.name, userRole: user.role, action: "SEND_FAILED", module: "COMMUNICATION", referenceId: id, details: `${({ EMAIL: "E-mail", WHATSAPP: "WhatsApp" })[channel] || channel}: destinatário ausente ou sem autorização. Nenhum envio neste canal.` } });
         return { channel, failed: true, message: "Destinatário ausente ou não autorizado para este canal." };
       }
       try {

@@ -59,6 +59,10 @@ export const ROTULOS = {
   PASSWORD_CHANGED: "Senha alterada", ADMIN_PASSWORD_RESET: "Senha redefinida pela gestão",
   PASSWORD_RESET: "Senha redefinida", SECURITY_VERSION_CHANGED: "Credenciais atualizadas",
   CLIENT_PROFILE_ACCESS_CHANGED: "Acesso do cliente alterado", REFRESH_REUSE_DETECTED: "Encerrada por segurança",
+  IDLE_TIMEOUT: "Encerrada por inatividade", ABSOLUTE_EXPIRY: "Tempo máximo da sessão atingido",
+  SESSION_POLICY_UPGRADE: "Encerrada por atualização de segurança", SESSION_REVOKED: "Sessão encerrada",
+  PASSWORD_CHANGE_REQUIRED: "Troca de senha obrigatória",
+  JOB_DISABLED: "Rotina desativada", ALREADY_RUNNING: "Rotina já em execução",
 
   // Ações da auditoria
   CREATE: "Cadastro", UPDATE: "Atualização", DELETE: "Exclusão", STATUS_CHANGE: "Mudança de situação",
@@ -68,6 +72,7 @@ export const ROTULOS = {
   PICKUP_NO_CODE: "Retirada sem código", ENTRY_NO_CODE: "Entrada sem código",
   ARCHIVE_VIEW: "Consulta ao arquivo", RESET_PASSWORD: "Redefinição de senha",
   PASSWORD_CHANGE: "Troca de senha", PASSWORD_RESET_REQUEST: "Pedido de redefinição de senha",
+  PASSWORD_RESET_CONFIRMED: "Redefinição de senha confirmada",
   PASSWORD_RESET_SEND_FAILED: "Falha ao enviar a redefinição de senha",
   GATEWAY_PROCESS: "Processamento de pagamento", CONTRACT_EXPIRATION_ALERT: "Alerta de vencimento de contrato",
   SUPPORT_START: "Início de suporte", SUPPORT_END: "Fim de suporte",
@@ -108,11 +113,13 @@ const METODOS = { QR: "QR Code", CODE: "código de 6 dígitos", MANUAL: "sem có
 
 /**
  * Corrige trechos em inglês gravados em descrições antigas da auditoria
- * (ex.: "Retirada confirmada via CODE", "canais: EMAIL, WHATSAPP").
+ * (ex.: "Retirada confirmada via CODE", "canais: EMAIL, WHATSAPP",
+ * "EMAIL enviado com sucesso").
  */
 export function traduzirDetalhesAuditoria(texto) {
   if (typeof texto !== "string" || !texto) return texto;
   return texto
+    .replace(/^(EMAIL|WHATSAPP)( enviado com sucesso\.|: destinatário ausente)/, (_, c, resto) => `${c === "EMAIL" ? "E-mail" : "WhatsApp"}${resto}`)
     .replace(/\bvia (QR|CODE|MANUAL)\b/g, (_, m) => `via ${METODOS[m]}`)
     .replace(/canais: ([A-Z, ]+)\./g, (_, lista) => `canais: ${lista.split(/,\s*/).map((c) => CANAIS[c.trim()] || c.trim()).join(", ")}.`);
 }
