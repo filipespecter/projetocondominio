@@ -236,3 +236,66 @@ export async function manualPickups(user,query={},db=prisma){
  ]);
  return {items,total,page,pages:Math.max(1,Math.ceil(total/25))};
 }
+
+/* ------------------------------------------------------------------ */
+/* Histórico do plantão dos porteiros (síndico e gestão).              */
+/* Lê o AuditLog das ações feitas por usuários DOORMAN do condomínio.  */
+/* ------------------------------------------------------------------ */
+export const GRUPOS_PLANTAO={
+ PACKAGE:["PACKAGE"],
+ VISITOR:["VISITOR","VISITOR_INVITATION","PROVIDER_ACCESS"],
+ OCCURRENCE:["OCCURRENCE"],
+ SHIFT_HANDOVER:["SHIFT_HANDOVER"],
+ COMMUNICATION:["COMMUNICATION"],
+ AUTH:["AUTH"],
+};
+const MAX_DIAS_PLANTAO=92,MAX_EXPORTACAO_PLANTAO=5000,POR_PAGINA_PLANTAO=50;
+const grupoDoModulo=m=>Object.keys(GRUPOS_PLANTAO).find(g=>GRUPOS_PLANTAO[g].includes(m))||"OTHER";
+
+export async function doormenList(user,db=prisma){
+ reviewActor(user);
+ const rows=await db.user.findMany({where:{condominiumId:user.condominiumId,role:"DOORMAN"},select:{id:true,name:true,status:true},orderBy:{name:"asc"}});
+ return {items:rows};
+}
+
+export async function operatorShiftLog(user,query={},db=prisma,now=new Date()){
+ reviewActor(user);
+ const dia=/^\d{4}-\d{2}-\d{2}$/;
+ if((query.from&&!dia.test(query.from))||(query.to&&!dia.test(query.to)))throw new ApiError("Informe as datas no formato correto.",422);
+ if(query.operatorId&&!z.string().uuid().safeParse(query.operatorId).success)throw new ApiError("Porteiro inválido.",422);
+ if(query.group&&!(query.group in GRUPOS_PLANTAO)&&query.group!=="OTHER")throw new ApiError("Tipo de ação inválido.",422);
+ const exportar=query.all==="true";
+ const page=Number(query.page||1);if(!Number.isInteger(page)||page<1||page>100000)throw new ApiError("Página inválida.",422);
+ const condo=await db.condominium.findUnique({where:{id:user.condominiumId},select:{timezone:true}});
+ const timezone=condo?.timezone||"America/Recife";
+ const hoje=now.toLocaleDateString("sv-SE",{timeZone:timezone});
+ const to=query.to||hoje,from=query.from||new Date(Date.parse(to+"T00:00:00Z")-6*86400000).toISOString().slice(0,10);
+ const d=period({start:from,end:to},now,timezone,MAX_DIAS_PLANTAO);
+
+ const porteiros=await db.user.findMany({where:{condominiumId:user.condominiumId,role:"DOORMAN"},select:{id:true,name:true}});
+ const ids=porteiros.map(p=>p.id);
+ if(query.operatorId&&!ids.includes(query.operatorId))throw new ApiError("Porteiro não encontrado neste condomínio.",404);
+ const alvo=query.operatorId?[query.operatorId]:ids;
+ const base={condominiumId:user.condominiumId,deletedAt:null,userId:{in:alvo},createdAt:{gte:d.start,lte:d.end}};
+ const todosModulos=Object.values(GRUPOS_PLANTAO).flat();
+ const where={...base,...(query.group==="OTHER"?{module:{notIn:todosModulos}}:query.group?{module:{in:GRUPOS_PLANTAO[query.group]}}:{})};
+ const semCodigo={OR:[{action:{in:["PICKUP_NO_CODE","ENTRY_NO_CODE"]}},{details:{startsWith:"Retirada SEM CÓDIGO"}},{details:{startsWith:"Entrada SEM CÓDIGO"}}]};
+
+ const take=exportar?MAX_EXPORTACAO_PLANTAO:POR_PAGINA_PLANTAO,skip=exportar?0:(page-1)*POR_PAGINA_PLANTAO;
+ const [rows,total,porModulo,porOperador,totalSemCodigo]=await Promise.all([
+   db.auditLog.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take,skip,select:{id:true,userId:true,userName:true,createdAt:true,action:true,module:true,referenceId:true,details:true}}),
+   db.auditLog.count({where}),
+   db.auditLog.groupBy({by:["module"],where:base,_count:{_all:true}}),
+   db.auditLog.groupBy({by:["userId"],where:base,_count:{_all:true},_min:{createdAt:true},_max:{createdAt:true}}),
+   db.auditLog.count({where:{AND:[base,semCodigo]}}),
+ ]);
+ const nomes=new Map(porteiros.map(p=>[p.id,p.name]));
+ const resumo={total:0,PACKAGE:0,VISITOR:0,OCCURRENCE:0,SHIFT_HANDOVER:0,COMMUNICATION:0,AUTH:0,OTHER:0,noCode:totalSemCodigo};
+ for(const g of porModulo){const k=grupoDoModulo(g.module);resumo[k]+=g._count._all;resumo.total+=g._count._all;}
+ const operadores=porOperador.map(o=>({id:o.userId,name:nomes.get(o.userId)||"Não identificado",total:o._count._all,first:o._min.createdAt,last:o._max.createdAt})).sort((a,b)=>b.total-a.total);
+ const items=rows.map(r=>({...r,userName:nomes.get(r.userId)||r.userName||"Não identificado",group:grupoDoModulo(r.module),noCode:["PICKUP_NO_CODE","ENTRY_NO_CODE"].includes(r.action)||/^(Retirada|Entrada) SEM CÓDIGO/.test(String(r.details||""))}));
+ if(exportar){
+   await db.auditLog.create({data:{condominiumId:user.condominiumId,userId:user.id,userName:user.name,userRole:user.role,module:"SHIFT_LOG",action:"EXPORT",afterData:{from,to,operatorId:query.operatorId||null,group:query.group||null,rows:items.length},details:"Exportação do histórico do plantão dos porteiros."}});
+ }
+ return {from,to,items,total,page:exportar?1:page,pages:exportar?1:Math.max(1,Math.ceil(total/POR_PAGINA_PLANTAO)),truncated:exportar&&total>MAX_EXPORTACAO_PLANTAO,summary:resumo,operators:operadores};
+}
