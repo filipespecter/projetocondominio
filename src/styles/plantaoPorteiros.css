@@ -1,6 +1,6 @@
 /* Histórico do plantão dos porteiros (síndico) */
 .ic-plt { margin-top: 16px; background: #fff; border: 1px solid var(--ic-primary-border-soft, #e4daf3); border-radius: 20px; padding: 20px 22px; color: #1f1235; box-shadow: 0 10px 30px rgb(var(--ic-primary-dark-rgb, 91 33 182) / 0.05); }
-.ic-plt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.ic-plt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; padding-right: 56px; }
 .ic-plt-head h3 { margin: 0 0 4px; font-size: 19px; color: #1f1235; }
 .ic-plt-head p { margin: 0; font-size: 13.5px; color: #5b5168; }
 .ic-plt-export { border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 800; font-size: 13.5px; cursor: pointer; background: linear-gradient(135deg, var(--ic-primary-dark, #5b21b6), var(--ic-primary, #7c3aed)); color: var(--ic-on-primary, #fff); box-shadow: 0 8px 18px rgb(var(--ic-primary-dark-rgb, 91 33 182) / 0.22); }
@@ -68,6 +68,7 @@
 }
 @media (max-width: 640px) {
   .ic-plt { padding: 16px; }
+  .ic-plt-head { padding-right: 0; }
   .ic-plt-filtros { grid-template-columns: 1fr; }
   .ic-plt-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ic-plt-item { grid-template-columns: 44px 26px 1fr; }
