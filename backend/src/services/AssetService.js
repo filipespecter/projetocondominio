@@ -5,6 +5,7 @@ import AuditLogService from "./AuditLogService.js";
 import NotificationService from "./NotificationService.js";
 import { ApiError } from "../utils/ApiError.js";
 import { removeStoredFile, saveFileDataUrl, sanitizeFileName, storedFileAsDataUrl } from "../utils/fileStorage.js";
+import { rotulo } from "../utils/rotulosPtBr.js";
 
 class AssetService {
   text(v){return v===undefined||v===null||String(v).trim()===""?null:String(v).trim();}
@@ -30,7 +31,7 @@ class AssetService {
     let saved=null;try{if(data.attachmentDataUrl)saved=await saveFileDataUrl(data.attachmentDataUrl,"assets");if(saved){normalized.attachmentFileName=sanitizeFileName(data.attachmentFileName||before.attachmentFileName||"anexo");normalized.attachmentFilePath=saved.filePath;normalized.attachmentMimeType=saved.mimeType;normalized.attachmentFileSize=saved.fileSize;}
       const asset=await assetRepository.updateById(id,condominiumId,normalized);if(!asset)throw new ApiError("Ativo/equipamento não encontrado.",404);if(saved&&before.attachmentFilePath)await removeStoredFile(before.attachmentFilePath);
       await AuditLogService.logUpdate({condominiumId,user,module:"ASSET",referenceId:id,beforeData:{name:before.name,status:before.status,assetTag:before.assetTag},afterData:{name:asset.name,status:asset.status,assetTag:asset.assetTag},details:"Ativo/equipamento atualizado.",requestContext});
-      if(data.status!==undefined){await Promise.allSettled([NotificationService.createForActiveRoleUsers(condominiumId,"CONDOMINIUM_ADMIN",{title:"Ativo atualizado",message:`${asset.name}: ${asset.status}`,type:"ASSET_STATUS",module:"ASSET",referenceId:id})]);}
+      if(data.status!==undefined){await Promise.allSettled([NotificationService.createForActiveRoleUsers(condominiumId,"CONDOMINIUM_ADMIN",{title:"Ativo atualizado",message:`${asset.name}: ${rotulo(asset.status)}`,type:"ASSET_STATUS",module:"ASSET",referenceId:id})]);}
       return asset;
     }catch(e){if(saved)await removeStoredFile(saved.filePath);throw e;}
   }

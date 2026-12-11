@@ -10,6 +10,7 @@ import userRepository from "../repositories/UserRepository.js";
 import AuditLogService from "./AuditLogService.js";
 import CommunicationProviderService from "./CommunicationProviderService.js";
 import { ApiError } from "../utils/ApiError.js";
+import { rotulo } from "../utils/rotulosPtBr.js";
 
 class CommunicationService {
   validateChannel(channel) {
@@ -444,7 +445,7 @@ class CommunicationService {
           module:
             "COMMUNICATION",
           details:
-            `${before.channel} enviado com sucesso.`,
+            `${rotulo(before.channel)} enviado com sucesso.`,
           referenceId:
             before.id,
           requestId:
