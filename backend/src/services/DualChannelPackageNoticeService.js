@@ -59,7 +59,7 @@ export class DualChannelPackageNoticeService {
     const condo = await this.db.condominium.findUnique({ where: { id: user.condominiumId }, select: { name: true } });
     const apartmentLabel = apartmentLabelFor(data.pkg.apartment);
     // Record the confirmed dispatch before external calls; no messages if audit cannot be saved.
-    await this.db.auditLog.create({ data: { condominiumId: user.condominiumId, userId: user.id, userName: user.name, userRole: user.role, action: "SEND_REQUEST", module: "COMMUNICATION", referenceId: id, details: `Aviso de encomenda confirmado; canais: ${channels.join(", ")}. Credenciais omitidas.` } });
+    await this.db.auditLog.create({ data: { condominiumId: user.condominiumId, userId: user.id, userName: user.name, userRole: user.role, action: "SEND_REQUEST", module: "COMMUNICATION", referenceId: id, details: `Aviso de encomenda confirmado; canais: ${channels.map(c => ({ EMAIL: "e-mail", WHATSAPP: "WhatsApp" })[c] || c).join(", ")}. Credenciais omitidas.` } });
     const results = await Promise.all(channels.map(async channel => {
       const key = channel === "EMAIL" ? value.emailRecipient : value.whatsappRecipient;
       const person = recipients.find(r => r.key === key);

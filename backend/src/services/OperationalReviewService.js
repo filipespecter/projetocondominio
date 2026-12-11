@@ -6,6 +6,7 @@ import {z} from "zod";
 import prisma from "../config/prisma.js";
 import {ApiError} from "../utils/ApiError.js";
 import {period} from "../utils/indicatorMath.js";
+import {rotulo,traduzirDetalhesAuditoria} from "../utils/rotulosPtBr.js";
 import {previewWorkspaceReport,archiveWorkspaceReport,downloadWorkspaceReport} from "./ReportWorkspaceService.js";
 export function reviewActor(user,write=false){
  if(!user?.id||!user?.condominiumId||!(write?["CONDOMINIUM_ADMIN"]:["CONDOMINIUM_ADMIN","MANAGER"]).includes(user.role))throw new ApiError("Operação restrita à gestão autorizada do condomínio.",403);
@@ -220,7 +221,7 @@ export async function operationEvents(user,kind,query={},db=prisma){
    db.auditLog.count({where}),
    db.auditLog.count({where:{condominiumId:user.condominiumId,module:{in:modules},deletedAt:null,OR:[{action:semCodigo.action},{details:{startsWith:semCodigo.prefix}}]}})
  ]);
- const items=rows.map(r=>({...r,action:r.action!==semCodigo.action&&String(r.details||"").startsWith(semCodigo.prefix)?semCodigo.action:r.action}));
+ const items=rows.map(r=>{const action=r.action!==semCodigo.action&&String(r.details||"").startsWith(semCodigo.prefix)?semCodigo.action:r.action;return {...r,action,actionLabel:rotulo(action),moduleLabel:rotulo(r.module),details:traduzirDetalhesAuditoria(r.details)};});
  return {items,total,totalNoCode,page,pages:Math.max(1,Math.ceil(total/25))};
 }
 
@@ -293,7 +294,7 @@ export async function operatorShiftLog(user,query={},db=prisma,now=new Date()){
  const resumo={total:0,PACKAGE:0,VISITOR:0,OCCURRENCE:0,SHIFT_HANDOVER:0,COMMUNICATION:0,AUTH:0,OTHER:0,noCode:totalSemCodigo};
  for(const g of porModulo){const k=grupoDoModulo(g.module);resumo[k]+=g._count._all;resumo.total+=g._count._all;}
  const operadores=porOperador.map(o=>({id:o.userId,name:nomes.get(o.userId)||"Não identificado",total:o._count._all,first:o._min.createdAt,last:o._max.createdAt})).sort((a,b)=>b.total-a.total);
- const items=rows.map(r=>({...r,userName:nomes.get(r.userId)||r.userName||"Não identificado",group:grupoDoModulo(r.module),noCode:["PICKUP_NO_CODE","ENTRY_NO_CODE"].includes(r.action)||/^(Retirada|Entrada) SEM CÓDIGO/.test(String(r.details||""))}));
+ const items=rows.map(r=>({...r,details:traduzirDetalhesAuditoria(r.details),actionLabel:rotulo(r.action),moduleLabel:rotulo(r.module),userName:nomes.get(r.userId)||r.userName||"Não identificado",group:grupoDoModulo(r.module),noCode:["PICKUP_NO_CODE","ENTRY_NO_CODE"].includes(r.action)||/^(Retirada|Entrada) SEM CÓDIGO/.test(String(r.details||""))}));
  if(exportar){
    await db.auditLog.create({data:{condominiumId:user.condominiumId,userId:user.id,userName:user.name,userRole:user.role,module:"SHIFT_LOG",action:"EXPORT",afterData:{from,to,operatorId:query.operatorId||null,group:query.group||null,rows:items.length},details:"Exportação do histórico do plantão dos porteiros."}});
  }

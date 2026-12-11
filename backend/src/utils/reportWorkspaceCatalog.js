@@ -1,3 +1,4 @@
+import { ROTULOS } from "./rotulosPtBr.js";
 import { z } from "zod";
 export const subjects = [
   ["executive", "Executivo", "Visão geral do condomínio."],
@@ -168,6 +169,7 @@ const labels = {
   endReason: "Encerramento",
 };
 export const values = {
+  ...ROTULOS,
   ACTIVE: "Ativo",
   INACTIVE: "Inativo",
   OCCUPIED: "Ocupado",

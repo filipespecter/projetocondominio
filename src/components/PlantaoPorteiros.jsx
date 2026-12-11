@@ -59,7 +59,7 @@ const tituloDia = (dia) => {
 };
 const dataBR = (dia) => dia.split("-").reverse().join("/");
 const iniciais = (nome) => String(nome || "?").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join("") || "?";
-const textoAcao = (e) => (e.noCode ? (e.group === "VISITOR" ? "Entrada sem código" : "Retirada sem código") : ACOES[e.action] || e.action);
+const textoAcao = (e) => (e.noCode ? (e.group === "VISITOR" ? "Entrada sem código" : "Retirada sem código") : ACOES[e.action] || e.actionLabel || e.action);
 
 export default function PlantaoPorteiros() {
   const [porteiros, setPorteiros] = useState([]);
