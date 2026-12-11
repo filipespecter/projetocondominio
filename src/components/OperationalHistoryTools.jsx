@@ -13,6 +13,7 @@ const ACOES = {
   DELIVER: { texto: "Retirada", tom: "ok" },
   AUTHORIZE: { texto: "Autorização", tom: "ok" },
   EXIT: { texto: "Saída", tom: "neutro" },
+  STATUS_CHANGE: { texto: "Mudança de situação", tom: "neutro" },
   PICKUP_NO_CODE: { texto: "Retirada sem código", tom: "alerta" },
   ENTRY_NO_CODE: { texto: "Entrada sem código", tom: "alerta" },
 };
@@ -112,7 +113,7 @@ export default function OperationalHistoryTools({ kind, month, onMonth, page, on
           {events?.items?.length > 0 && (
             <ul className="ic-op-list">
               {events.items.map((e) => {
-                const acao = ACOES[e.action] ?? { texto: e.action, tom: "neutro" };
+                const acao = ACOES[e.action] ?? { texto: e.actionLabel || e.action, tom: "neutro" };
                 return (
                   <li key={e.id} className={acao.tom === "alerta" ? "ic-op-item ic-op-item-alert" : "ic-op-item"}>
                     <span className="ic-op-avatar" aria-hidden="true">{iniciais(e.userName)}</span>

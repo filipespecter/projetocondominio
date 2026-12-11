@@ -760,7 +760,7 @@ class PackageService extends BaseService {
       afterData:
         updated,
       details:
-        `Retirada confirmada via ${data.method}. Retirado por ${withdrawnBy}.${data.pickupNote ? " Observação: " + data.pickupNote : ""}`,
+        `Retirada confirmada via ${({ QR: "QR Code", CODE: "código de 6 dígitos", MANUAL: "sem código" })[data.method] || data.method}. Retirado por ${withdrawnBy}.${data.pickupNote ? " Observação: " + data.pickupNote : ""}`,
       requestContext,
     });
 
