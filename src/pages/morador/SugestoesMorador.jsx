@@ -4,6 +4,7 @@ import occurrenceApi from "../../Services/occurrenceApi.js";
 import { notify } from "../../components/GlobalDialogs.jsx";
 import { normalizarMorador } from "../../utils/perfilMorador.js";
 import SemPermissaoMorador from "../../components/Morador/SemPermissaoMorador.jsx";
+import { rotulo } from "../../utils/rotulosPtBr.js";
 
 function SugestoesMorador() {
   const estadoInicial={tipo:"Reclamação",categoria:"",prioridade:"Média",titulo:"",descricao:""};
@@ -355,7 +356,7 @@ function SugestoesMorador() {
                       <div>
                         <div style={styles.badges}>
                           <span style={styles.typeBadge}>
-                            {item.tipoRegistro || item.tipo}
+                            {item.tipo || rotulo(item.tipoRegistro)}
                           </span>
 
                           <span style={styles.categoryBadge}>

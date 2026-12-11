@@ -2,6 +2,8 @@
 // textos que aparecem em relatórios, planilhas e históricos.
 // Os testes em tests/relatorios-pt-br-*.test.js garantem que todo enum do
 // banco e todo módulo/ação gravado na auditoria tenha tradução aqui.
+// O frontend usa uma cópia idêntica em src/utils/rotulosPtBr.js (o teste
+// backend/tests/telas-pt-br-*.test.js confere que as duas são iguais).
 
 export const ROTULOS = {
   // Situações gerais
@@ -50,6 +52,14 @@ export const ROTULOS = {
   // Ciclos e pagamentos
   MONTHLY: "Mensal", QUARTERLY: "Trimestral", SEMIANNUAL: "Semestral", ANNUAL: "Anual",
   CARD: "Cartão", PIX: "Pix", BOLETO: "Boleto",
+
+  // Categorias de documentos e de solicitações de suporte
+  ACESSO: "Acesso", ENCOMENDAS: "Encomendas", RESERVAS: "Reservas", FINANCEIRO: "Financeiro",
+  RELATORIOS: "Relatórios", GERAL: "Geral", DADOS_CADASTRAIS: "Dados cadastrais",
+  ALTERACAO_CNPJ: "Alteração de CNPJ", REINICIAR_CADASTROS: "Reiniciar cadastros",
+  PAGAMENTO_ANTECIPADO: "Pagamento antecipado", PRESTACAO_CONTAS: "Prestação de contas",
+  REGIMENTO_INTERNO: "Regimento interno", EM_DIA: "Em dia", SEM_ASSINATURA: "Sem assinatura",
+  UTILITY: "Utilidades",
 
   // Canais
   EMAIL: "E-mail", WHATSAPP: "WhatsApp",

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import dashboardApi from "../../Services/dashboardApi.js";
+import { rotulo } from "../../utils/rotulosPtBr.js";
 
 function DashboardSindico() {
   const navigate = useNavigate();
@@ -97,7 +98,7 @@ function DashboardSindico() {
         condominioId: me.condominiumId || null,
         nomeCondominio: me.condominium?.name || me.condominiumName || "Condomínio",
         plano: me.condominium?.plan?.name || me.planName || "Plano não informado",
-        statusComercial: me.condominium?.status || "Ativo",
+        statusComercial: rotulo(me.condominium?.status) || "Ativo",
         quantidadeUnidades: apartments.total || ""
       });
 
@@ -115,7 +116,7 @@ function DashboardSindico() {
 
       const historico = [
         ...notifications.slice(0, 5).map((n) => ({ id:n.id, apartamento:n.apartmentLabel, icon:n.readAt ? "🔔" : "🟡", titulo:n.title || "Notificação", texto:n.message || "Nova notificação do sistema", tempo:n.createdAt || "", tipo:n.readAt ? "Notificação lida" : "Notificação pendente" })),
-        ...audit.filter(a => !["AUTH", "CONFIGURATION_SECURITY", "PLATFORM_CLIENT_ACCESS", "DASHBOARD_FEED"].includes(a.module) && !/LOGIN|LOGOUT|PASSWORD|SESSION|SECURITY/.test(a.action || "")).slice(0, 5).map((a) => ({ id:a.id, operador:a.userName || a.user?.name || a.usuario, icon:"🧾", titulo:a.action || a.acao || "Registro de auditoria", texto:`${a.userName || a.user?.name || a.usuario || "Sistema"} • ${a.module || a.modulo || "Sistema"}`, tempo:a.createdAt || a.criadoEm || "", tipo:"Auditoria" })),
+        ...audit.filter(a => !["AUTH", "CONFIGURATION_SECURITY", "PLATFORM_CLIENT_ACCESS", "DASHBOARD_FEED"].includes(a.module) && !/LOGIN|LOGOUT|PASSWORD|SESSION|SECURITY/.test(a.action || "")).slice(0, 5).map((a) => ({ id:a.id, operador:a.userName || a.user?.name || a.usuario, icon:"🧾", titulo:rotulo(a.action || a.acao) || "Registro de auditoria", texto:`${a.userName || a.user?.name || a.usuario || "Sistema"} • ${rotulo(a.module || a.modulo) || "Sistema"}`, tempo:a.createdAt || a.criadoEm || "", tipo:"Auditoria" })),
         ...occurrences.slice(0, 4).map((o) => ({ id:o.id, icon:"💬", titulo:o.title || o.type || "Ocorrência registrada", texto:o.description || o.descricao || "Ocorrência do condomínio", tempo:o.createdAt || "", tipo:"Ocorrência" })),
         ...payload.packages.slice(0, 4).map((e) => ({ id:e.id, apartamento:[e.apartment?.block,e.apartment?.number].filter(Boolean).join(" · "), operador:e.deliveredBy?.name || e.receivedBy?.name, icon:"📦", titulo:e.status==="DELIVERED"?"Retirada confirmada":"Encomenda registrada", texto:`Apartamento ${e.apartment?.number || e.apartmentNumber || "N/A"} • ${e.deliveredBy?.name || e.receivedBy?.name || "Operador não informado"}`, tempo:e.updatedAt || e.receivedAt || e.createdAt || "", tipo:"Encomenda" })),
         ...payload.reservations.slice(0, 4).map((r) => ({ id:r.id, apartamento:[r.apartment?.block,r.apartment?.number].filter(Boolean).join(" · "), icon:"📅", titulo:"Reserva solicitada", texto:r.commonArea?.name || r.area || "Área comum", tempo:r.createdAt || "", tipo:"Reserva" })),

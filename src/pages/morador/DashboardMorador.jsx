@@ -297,7 +297,7 @@ function DashboardMorador() {
 
         <div style={styles.statusPanel}>
           <h2 style={styles.sectionTitle}>
-            Status do morador
+            Situação do morador
           </h2>
 
           <p style={styles.sectionSubtitle}>

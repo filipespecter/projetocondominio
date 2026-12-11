@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import doormanApi from "../../Services/doormanApi";
 import { mascaraTelefone } from "../../utils/mascaras.js";
 import "../../styles/infinityModules.css";
+import { rotulo, traduzirDetalhesAuditoria } from "../../utils/rotulosPtBr.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -199,16 +200,16 @@ function Porteiros() {
       <div className="ic-pkg-filters">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por nome, telefone ou usuário..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>
         <select aria-label="Turno" value={filtroTurno} onChange={e=>setFiltroTurno(e.target.value)}><option value="Todos">Todos os turnos</option>{[...new Set([...Object.values(shiftFront),...porteiros.map(p=>p.turno).filter(Boolean)])].map(t=><option key={t}>{t}</option>)}</select>
-        <select aria-label="Status" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todos os status</option>{Object.values(statusFront).map(t=><option key={t}>{t}</option>)}</select>
+        <select aria-label="Situação" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todas as situações</option>{Object.values(statusFront).map(t=><option key={t}>{t}</option>)}</select>
       </div>
       <section className="ic-gestao-list">
         <h2 className="ic-pkg-section-title"><FiUsers/> Equipe de portaria</h2>
-        <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Porteiro</th><th>Usuário</th><th>Turno</th><th>Status</th><th>Último acesso</th><th>Ações</th></tr></thead>
+        <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Porteiro</th><th>Usuário</th><th>Turno</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead>
         <tbody>{porteirosFiltrados.map(p=><tr key={p.id}>
           <td data-label="Porteiro"><span className="ic-pkg-description"><span className="ic-gestao-avatar">{iniciais(p.nome)}</span><strong>{p.nome}</strong></span></td>
           <td data-label="Usuário">{p.usuario||"—"}</td>
           <td data-label="Turno"><span className="ic-pkg-tag">{p.turno==="Noite"?<FiMoon/>:<FiSun/>} {p.turno||"—"}</span></td>
-          <td data-label="Status"><span className="ic-pkg-tag" data-tone={p.status==="Ativo"?"green":p.status==="Inativo"||p.status==="Bloqueado"?"red":undefined}>{p.status==="Ativo"?<FiCheck/>:<FiX/>} {p.status}</span></td>
+          <td data-label="Situação"><span className="ic-pkg-tag" data-tone={p.status==="Ativo"?"green":p.status==="Inativo"||p.status==="Bloqueado"?"red":undefined}>{p.status==="Ativo"?<FiCheck/>:<FiX/>} {p.status}</span></td>
           <td data-label="Último acesso">{dataHora(p.ultimoLogin)}</td>
           <td data-label="Ações"><div className="ic-pkg-row-actions">
             <button type="button" className="ic-pkg-primary" onClick={()=>abrirSupervisao(p)}><FiEye/> Supervisão</button>
@@ -253,7 +254,7 @@ function Porteiros() {
 
               <div className="icm-divider"/>
               <h3 className="icm-section-title">Linha do tempo auditável</h3>
-              {(supervisao.timeline ?? []).length === 0 ? <div className="icm-muted">Nenhuma ação auditada no período.</div> : <div className="icm-timeline">{supervisao.timeline.slice(0,80).map(log=><div className="icm-timeline-item" key={log.id}><strong>{dataHora(log.createdAt)}</strong><span>{log.module} · {log.action}</span><span>{log.details || "Ação registrada no sistema."}</span></div>)}</div>}
+              {(supervisao.timeline ?? []).length === 0 ? <div className="icm-muted">Nenhuma ação auditada no período.</div> : <div className="icm-timeline">{supervisao.timeline.slice(0,80).map(log=><div className="icm-timeline-item" key={log.id}><strong>{dataHora(log.createdAt)}</strong><span>{rotulo(log.module)} · {rotulo(log.action)}</span><span>{traduzirDetalhesAuditoria(log.details) || "Ação registrada no sistema."}</span></div>)}</div>}
             </>}
           </section>
         </div>

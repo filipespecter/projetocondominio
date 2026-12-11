@@ -407,7 +407,7 @@ function Visitantes() {
     } catch (error) {
       notify(
         error?.message ??
-        "Não foi possível alterar o status.", "error"
+        "Não foi possível alterar a situação.", "error"
       );
     }
   }

@@ -155,7 +155,7 @@ function Apartamentos() {
       <div className="ic-gestao-metrics ic-gestao-metrics-four"><div><span className="ic-pkg-icon"><FiHome/></span><div><strong>{apartamentos.length}</strong><span>Total de unidades</span></div></div><div><span className="ic-pkg-icon"><FiCheckCircle/></span><div><strong>{totalDisponiveis}</strong><span>Disponíveis</span></div></div><div><span className="ic-pkg-icon"><FiUsers/></span><div><strong>{totalOcupados}</strong><span>Ocupadas</span></div></div><div><span className="ic-pkg-icon"><FiTool/></span><div><strong>{totalManutencao}</strong><span>Em manutenção</span></div></div></div>
       <div className="ic-gestao-searchbar">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por bloco, número, andar ou morador..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>
-        <select aria-label="Status" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todos os status</option>{Object.keys(statusBack).map(t=><option key={t}>{t}</option>)}</select>
+        <select aria-label="Situação" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todas as situações</option>{Object.keys(statusBack).map(t=><option key={t}>{t}</option>)}</select>
       </div>
       <section className="ic-gestao-list">
         <h2 className="ic-pkg-section-title"><FiHome/> Unidades cadastradas</h2>
