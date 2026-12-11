@@ -361,7 +361,7 @@ function AreasComuns() {
   ) {
     if (status === "Ocupado") {
       notify(
-        "O status Ocupado é calculado automaticamente a partir das reservas aprovadas em andamento.", "info"
+        "A situação Ocupado é calculada automaticamente a partir das reservas aprovadas em andamento.", "info"
       );
       return;
     }
@@ -382,7 +382,7 @@ function AreasComuns() {
     } catch (error) {
       notify(
         error?.message ??
-        "Não foi possível alterar o status da área.", "error"
+        "Não foi possível alterar a situação da área.", "error"
       );
     }
   }
@@ -403,7 +403,7 @@ function AreasComuns() {
     <div className="ic-pkg-reference ic-gestao-visual">
       <header className="ic-pkg-hero"><div className="ic-pkg-heading"><span className="ic-pkg-icon"><FiGrid/></span><div><h1>Áreas comuns</h1><p>Gerencie os espaços do condomínio e suas regras de reserva.</p></div></div><div className="ic-pkg-actions"><button type="button" onClick={()=>{setEditId(null);setNovaArea(estadoInicialArea);setMostrarModal(true);}}><FiPlus/> Nova área</button></div></header>
       <div className="ic-gestao-metrics">{[[areas.length,"Áreas cadastradas",FiGrid],[disponiveis.length,"Disponíveis",FiCheckCircle],[manutencao.length,"Em manutenção",FiTool]].map(([number,label,Icon])=><div key={label}><span className="ic-pkg-icon"><Icon/></span><div><strong>{number}</strong><span>{label}</span></div></div>)}</div>
-      <div className="ic-gestao-searchbar"><label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar áreas comuns" placeholder="Buscar área pelo nome..." value={busca} onChange={e=>setBusca(e.target.value)}/></label><select aria-label="Status" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todos os status</option>{["Disponível","Ocupado","Manutenção"].map(status=><option key={status}>{status}</option>)}</select></div>
+      <div className="ic-gestao-searchbar"><label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar áreas comuns" placeholder="Buscar área pelo nome..." value={busca} onChange={e=>setBusca(e.target.value)}/></label><select aria-label="Situação" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todas as situações</option>{["Disponível","Ocupado","Manutenção"].map(status=><option key={status}>{status}</option>)}</select></div>
       <section className="ic-gestao-list"><h2 className="ic-pkg-section-title"><FiGrid/> Espaços do condomínio</h2>
         <div className="ic-pkg-unit-grid">{areasFiltradas.map(area=><article key={area.id} className="ic-pkg-unit">
           <div className="ic-pkg-unit-head"><span className="ic-pkg-icon"><FiGrid/></span><div><h3>{area.nome}</h3></div><span className="ic-pkg-tag" data-tone={area.status==="Disponível"?"green":area.status==="Manutenção"?"amber":undefined}>{area.status==="Manutenção"?"Em manutenção":area.status}</span></div>

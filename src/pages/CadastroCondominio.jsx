@@ -330,7 +330,7 @@ function CadastroCondominio() {
             </div>
 
             <div>
-              <span>Status</span>
+              <span>Situação</span>
               <strong>
                 {sucesso?.condominium?.status === "PENDING" ? "Aguardando análise" : sucesso?.condominium?.status}
               </strong>

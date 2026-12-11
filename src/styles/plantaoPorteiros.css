@@ -4,6 +4,9 @@
 .ic-plt-head h3 { margin: 0 0 4px; font-size: 19px; color: #1f1235; }
 .ic-plt-head p { margin: 0; font-size: 13.5px; color: #5b5168; }
 .ic-plt-export { border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 800; font-size: 13.5px; cursor: pointer; background: linear-gradient(135deg, var(--ic-primary-dark, #5b21b6), var(--ic-primary, #7c3aed)); color: var(--ic-on-primary, #fff); box-shadow: 0 8px 18px rgb(var(--ic-primary-dark-rgb, 91 33 182) / 0.22); }
+.ic-plt-exports { display: flex; gap: 8px; flex-wrap: wrap; }
+.ic-plt-export { display: inline-flex; align-items: center; gap: 8px; }
+.ic-plt-export.sec { background: #fff; color: var(--ic-primary-dark, #5b21b6); border: 1px solid var(--ic-primary-border-soft, #d8c8ef); box-shadow: none; }
 .ic-plt-export:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
 
 .ic-plt-filtros { display: grid; grid-template-columns: minmax(180px, 1.2fr) auto minmax(140px, .8fr) minmax(140px, .8fr) minmax(170px, 1fr); gap: 12px; align-items: end; padding: 14px; border-radius: 16px; background: #fbfaff; border: 1px solid #efe8f8; }
@@ -74,5 +77,6 @@
   .ic-plt-item { grid-template-columns: 44px 26px 1fr; }
   .ic-plt-item::before { left: 63px; }
   .ic-plt-ponto { width: 26px; height: 26px; font-size: 12px; }
-  .ic-plt-export { width: 100%; }
+  .ic-plt-exports { width: 100%; }
+  .ic-plt-export { flex: 1; justify-content: center; }
 }

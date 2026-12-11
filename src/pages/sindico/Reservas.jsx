@@ -497,7 +497,7 @@ function Reservas() {
     } catch (error) {
       notify(
         error?.message ??
-        "Não foi possível alterar o status da reserva.", "error"
+        "Não foi possível alterar a situação da reserva.", "error"
       );
     }
   }
@@ -749,7 +749,7 @@ function Reservas() {
           <span style={styles.searchIcon}>⌕</span>
 
           <input
-            placeholder="Buscar por área, morador, apartamento, data ou status..."
+            placeholder="Buscar por área, morador, apartamento, data ou situação..."
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             style={styles.search}

@@ -296,7 +296,7 @@ function DashboardPorteiro() {
         <div style={styles.quickStatus}>
 
           <h2 style={styles.quickTitle}>
-            Status do plantão
+            Situação do plantão
           </h2>
 
           <div style={styles.statusList}>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api from "../Services/api.js";
+import { rotulo } from "../utils/rotulosPtBr.js";
 const labels = {
   id: "Identificador",
   number: "Apartamento",
@@ -86,5 +87,5 @@ export default function SearchRecord() {
             }[k]);
             setResult(null);
             setParams(next);
-          }}>{row.description || row.name || row.reservationDate || "Reserva"} · {row.status}</button></p>) : <p>Sem registros autorizados.</p>}<small>Até 10 registros recentes por módulo.</small></section>)}</> : <p role="status">Carregando registro autorizado…</p>}</dialog>;
+          }}>{row.description || row.name || row.reservationDate || "Reserva"} · {rotulo(row.status)}</button></p>) : <p>Sem registros autorizados.</p>}<small>Até 10 registros recentes por módulo.</small></section>)}</> : <p role="status">Carregando registro autorizado…</p>}</dialog>;
 }

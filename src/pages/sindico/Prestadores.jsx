@@ -56,7 +56,7 @@ function Prestadores() {
   function editarPrestador(item){setEditId(item.id);setNovoPrestador({...estadoInicialPrestador,...item});setMostrarModal(true);}
   function fecharModal(){setMostrarModal(false);setEditId(null);setNovoPrestador(estadoInicialPrestador);}
   async function salvarPrestador(){if(!validarPrestador())return; try{let providerId=novoPrestador.serviceProviderId; const providerPayload={name:novoPrestador.nome.trim(),companyName:novoPrestador.empresa?.trim()||null,document:novoPrestador.cpf?.trim()||null,phone:novoPrestador.telefone?.trim()||null,email:null,serviceType:novoPrestador.servico.trim(),notes:novoPrestador.observacao?.trim()||null,status:"ACTIVE"}; if(providerId){await serviceProviderApi.update(providerId,providerPayload);}else{const p=await serviceProviderApi.create(providerPayload);providerId=p.id;} const accessPayload={serviceProviderId:providerId,apartmentId:abaAtiva==="particular"?novoPrestador.apartamentoId:null,serviceDescription:novoPrestador.areaRelacionada?`${novoPrestador.servico} • ${novoPrestador.areaRelacionada}`:novoPrestador.servico,scheduledDate:novoPrestador.dataEntrada,scheduledStartTime:novoPrestador.horaEntrada,scheduledEndTime:novoPrestador.horaSaida||null,notes:novoPrestador.observacao?.trim()||null}; if(editId)await providerAccessApi.update(editId,accessPayload); else await providerAccessApi.create(accessPayload); await carregar();fecharModal();}catch(e){const det=Array.isArray(e?.details)?e.details.map(d=>d?.message).filter(Boolean).join(" "):"";notify(det||e?.message||"Não foi possível salvar o prestador.", "error");}}
-  async function alterarStatusPrestador(id,status){try{if(status==="Em execução")await providerAccessApi.entry(id); else if(status==="Finalizado")await providerAccessApi.exit(id); else if(status==="Cancelado")await providerAccessApi.cancel(id); await carregar();}catch(e){notify(e?.message??"Não foi possível alterar o status.", "error");}}
+  async function alterarStatusPrestador(id,status){try{if(status==="Em execução")await providerAccessApi.entry(id); else if(status==="Finalizado")await providerAccessApi.exit(id); else if(status==="Cancelado")await providerAccessApi.cancel(id); await carregar();}catch(e){notify(e?.message??"Não foi possível alterar a situação.", "error");}}
   async function excluirPrestador(id){if(!await confirmDialog("Deseja excluir este cadastro?"))return; try{await providerAccessApi.remove(id); await carregar();}catch(e){notify(e?.message??"Só acessos finalizados/cancelados podem ser excluídos.", "error");}}
   function calcularConsumoManual(a,b){if(a===""||b==="")return ""; const x=Number(a),y=Number(b); if(!Number.isFinite(x)||!Number.isFinite(y)||y<x)return ""; return String(y-x);}
   function atualizarOperacional(campo,valor){setNovoOperacional(prev=>{const next={...prev,[campo]:valor}; const c=calcularConsumoManual(campo==="leituraAnterior"?valor:next.leituraAnterior,campo==="leituraAtual"?valor:next.leituraAtual); next.consumo=c; return next;});}
@@ -118,7 +118,7 @@ function Prestadores() {
                 {item.notes&&<div style={styles.noteBox}>{item.notes}</div>}
                 {item.reviewNotes&&<div style={styles.noteBox}><strong>Retorno:</strong> {item.reviewNotes}</div>}
                 {item.status==="PENDING"&&<div style={styles.actionRow}><button style={styles.doneButton} disabled={processandoSolicitacao===item.id} onClick={()=>aprovarSolicitacao(item)}>Aprovar e agendar na portaria</button><button style={styles.deleteButton} disabled={processandoSolicitacao===item.id} onClick={()=>rejeitarSolicitacao(item)}>Não aprovar</button></div>}
-                {item.status==="APPROVED"&&item.providerAccess&&<div style={styles.noteBox}>Acesso criado e vinculado aos Serviços Particulares. Status da portaria: {statusFront[item.providerAccess.status]??item.providerAccess.status}.</div>}
+                {item.status==="APPROVED"&&item.providerAccess&&<div style={styles.noteBox}>Acesso criado e vinculado aos Serviços Particulares. Situação na portaria: {statusFront[item.providerAccess.status]??item.providerAccess.status}.</div>}
               </article>)}
             </div>
           )}
@@ -381,12 +381,12 @@ function Prestadores() {
       ) : (
         <section className="ic-gestao-list">
           <h2 className="ic-pkg-section-title"><FiCalendar/> Cadastros operacionais</h2>
-          <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Prestador / empresa</th><th>Serviço</th><th>Local</th><th>Status</th><th>Ações</th></tr></thead>
+          <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Prestador / empresa</th><th>Serviço</th><th>Local</th><th>Situação</th><th>Ações</th></tr></thead>
           <tbody>{listaFiltrada.map(p=><tr key={p.id}>
             <td data-label="Prestador / empresa"><span className="ic-pkg-description"><span className="ic-gestao-avatar"><FiTool/></span><strong>{p.nome}</strong></span>{p.empresa&&<small>{p.empresa}</small>}</td>
             <td data-label="Serviço">{p.servico}</td>
             <td data-label="Local"><span className="ic-pkg-description"><FiMapPin/> {p.unidade||(p.apartamento?`Apto ${p.apartamento}`:p.areaRelacionada||p.tipoServico||"—")}</span></td>
-            <td data-label="Status"><span className="ic-pkg-tag" data-tone={p.status==="Finalizado"?"green":p.status==="Cancelado"?"red":undefined}>{p.status==="Finalizado"?<FiCheck/>:<FiClock/>} {p.status==="Em execução"?"Em andamento":p.status||"Sem status"}</span></td>
+            <td data-label="Situação"><span className="ic-pkg-tag" data-tone={p.status==="Finalizado"?"green":p.status==="Cancelado"?"red":undefined}>{p.status==="Finalizado"?<FiCheck/>:<FiClock/>} {p.status==="Em execução"?"Em andamento":p.status||"Sem status"}</span></td>
             <td data-label="Ações"><div className="ic-pkg-row-actions"><button type="button" className="ic-pkg-outline" onClick={()=>editarPrestador(p)}><FiEdit2/> Editar</button>
             <details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary><div>
               <small>Entrada: {formatarData(p.dataEntrada)} {p.horaEntrada} · Saída: {formatarData(p.dataSaida)} {p.horaSaida}{p.observacao&&` · ${p.observacao}`}</small>
@@ -579,7 +579,7 @@ function Prestadores() {
                 </div>
 
                 <div style={styles.formRow}>
-                  <label style={styles.label}>Status</label>
+                  <label style={styles.label}>Situação</label>
 
                   <select
                     value={novoPrestador.status}

@@ -315,7 +315,7 @@ function VisitantesPorteiro() {
     } catch (error) {
       notify(
         error?.message ??
-        "Não foi possível alterar o status.", "error");
+        "Não foi possível alterar a situação.", "error");
     }
   }
 
@@ -637,7 +637,7 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
               <strong>{qrResultado.responsibleResident?.name ?? "-"}</strong>
             </div>
             <div style={styles.infoItem}>
-              <span style={styles.infoLabel}>Status</span>
+              <span style={styles.infoLabel}>Situação</span>
               <strong>Entrada registrada</strong>
             </div>
           </div>

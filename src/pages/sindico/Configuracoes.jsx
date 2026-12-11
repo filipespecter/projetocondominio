@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import configurationApi from "../../Services/configurationApi.js";
 import { applyCondominiumTheme } from "../../utils/condominiumTheme.js";
 import { mascaraCNPJ, mascaraTelefone } from "../../utils/mascaras.js";
+import { rotulo } from "../../utils/rotulosPtBr.js";
 
 function Configuracoes() {
   const [abaAtiva, setAbaAtiva] = useState("dados");
@@ -143,8 +144,8 @@ function Configuracoes() {
   }
 
   async function alterarStatusUsuario(id) {
-    if (!isMestre) return notify("Apenas o Síndico Mestre pode alterar status.", "error");
-    await executar(async () => { await configurationApi.toggleUser(id); await carregarTudo(); }, "Status atualizado com sucesso.");
+    if (!isMestre) return notify("Apenas o Síndico Mestre pode alterar a situação.", "error");
+    await executar(async () => { await configurationApi.toggleUser(id); await carregarTudo(); }, "Situação atualizada com sucesso.");
   }
 
   async function alterarCredenciaisMestre() {
@@ -317,7 +318,7 @@ function Configuracoes() {
                       color: u.status === "Ativo" ? "var(--ic-primary)" : "#dc2626"
                     }}
                   >
-                    {u.status}
+                    {rotulo(u.status)}
                   </span>
                 </div>
 
@@ -345,7 +346,7 @@ function Configuracoes() {
                         style={styles.neutralButton}
                         onClick={() => alterarStatusUsuario(u.id)}
                       >
-                        Status
+                        Alterar situação
                       </button>
 
                       <button
@@ -402,7 +403,7 @@ function Configuracoes() {
                 />
               </Campo>
 
-              <Campo label="Status">
+              <Campo label="Situação">
                 <select
                   value={novoUsuario.status}
                   onChange={(e) =>
@@ -411,7 +412,7 @@ function Configuracoes() {
                   style={styles.input}
                   disabled={!isMestre}
                 >
-                  <option value={config.statusComercial}>{config.statusComercial}</option>
+                  <option value={config.statusComercial}>{rotulo(config.statusComercial)}</option>
                   <option>Inativo</option>
                 </select>
               </Campo>
@@ -545,7 +546,7 @@ function Configuracoes() {
           <p style={styles.warningBox}>Cadastrar não dispara mensagens. A portaria confere os destinatários e confirma o envio. Uma falha no WhatsApp não impede a tentativa por e-mail; cada canal tem seu próprio resultado.</p>
           <WhatsAppConnection config={whatsappConfig} onUpdated={carregarTudo} />
           <h3>Histórico de avisos</h3><p>Enviado significa aceito pelo provedor; entregue exige confirmação do provedor. Não compartilhe credenciais nos chamados.</p><button style={styles.secondaryButton} onClick={carregarHistorico}>Atualizar histórico</button>
-          <div style={{overflowX:"auto"}}><table><thead><tr><th>Data</th><th>Canal</th><th>Destinatário</th><th>Status</th><th>Ação</th></tr></thead><tbody>{messagingHistory.map(item=><tr key={item.id}><td>{new Date(item.createdAt).toLocaleString("pt-BR")}</td><td>{item.channel}</td><td>{item.recipient}</td><td>{({SENT:"Aceito pelo serviço",DELIVERED:"Entrega confirmada",FAILED:"Falha / conferir resultado",PENDING:"Pendente",CANCELED:"Cancelado"})[item.status]||item.status}{item.lastError&&<small style={{display:"block"}}>{item.lastError}</small>}</td><td>{item.provider==="WAHA"&&item.status==="SENT"&&<button onClick={()=>conferirEntrega(item.id)}>Conferir entrega</button>}{["FAILED","PENDING"].includes(item.status)&&<button onClick={()=>reenviarAviso(item.id)}>Tentar novamente</button>}</td></tr>)}</tbody></table></div>
+          <div style={{overflowX:"auto"}}><table><thead><tr><th>Data</th><th>Canal</th><th>Destinatário</th><th>Situação</th><th>Ação</th></tr></thead><tbody>{messagingHistory.map(item=><tr key={item.id}><td>{new Date(item.createdAt).toLocaleString("pt-BR")}</td><td>{rotulo(item.channel)}</td><td>{item.recipient}</td><td>{({SENT:"Aceito pelo serviço",DELIVERED:"Entrega confirmada",FAILED:"Falha / conferir resultado",PENDING:"Pendente",CANCELED:"Cancelado"})[item.status]||item.status}{item.lastError&&<small style={{display:"block"}}>{item.lastError}</small>}</td><td>{item.provider==="WAHA"&&item.status==="SENT"&&<button onClick={()=>conferirEntrega(item.id)}>Conferir entrega</button>}{["FAILED","PENDING"].includes(item.status)&&<button onClick={()=>reenviarAviso(item.id)}>Tentar novamente</button>}</td></tr>)}</tbody></table></div>
         </section>
       )}
 

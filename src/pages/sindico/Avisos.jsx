@@ -10,6 +10,7 @@ import {
 import noticeApi from "../../Services/noticeApi.js";
 import occurrenceApi from "../../Services/occurrenceApi.js";
 import apartmentApi from "../../Services/apartmentApi.js";
+import { rotulo } from "../../utils/rotulosPtBr.js";
 
 function Avisos() {
   const estadoInicialAviso = {
@@ -207,7 +208,7 @@ function Avisos() {
         occurrenceStatusFront[
           item.status
         ] ??
-        item.status,
+        rotulo(item.status),
       data:
         item.createdAt
           ? new Date(
