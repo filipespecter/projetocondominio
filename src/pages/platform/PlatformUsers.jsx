@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import authApi from "../../Services/authApi.js";
 import platformApi from "../../Services/platformApi.js";
+import SenhaInput from "../../components/SenhaInput.jsx";
+import { erroSenha, SENHA_REGRA_TEXTO } from "../../utils/senhaPolicy.js";
 
 const GOLD = "#c8a85c";
 const GOLD_SOFT = "#f6eed9";
@@ -257,7 +259,7 @@ function PlatformUsers() {
     if (phone && (phone.length < 10 || phone.length > 13)) return "Telefone inválido.";
     const doc = digits(form.document, 14);
     if (doc && ![11, 14].includes(doc.length)) return "Informe CPF com 11 ou CNPJ com 14 dígitos.";
-    if (!editing && form.password.length < 12) return "A senha temporária precisa ter no mínimo 12 caracteres.";
+    if (!editing && erroSenha(form.password, "senha temporária")) return erroSenha(form.password, "senha temporária");
     if (!form.platformJobTitle.trim()) return "Informe o cargo do colaborador.";
     if (!form.platformDepartment.trim()) return "Informe o departamento.";
     if (!form.platformStartDate) return "Informe a data de entrada na empresa.";
@@ -364,8 +366,9 @@ function PlatformUsers() {
 
   async function submitPassword(event) {
     event.preventDefault();
-    if (passwordValue.length < 12) {
-      setError("A senha precisa ter pelo menos 12 caracteres.");
+    const problemaSenha = erroSenha(passwordValue, "senha");
+    if (problemaSenha) {
+      setError(problemaSenha);
       return;
     }
     setSaving(true);
@@ -554,7 +557,8 @@ function PlatformUsers() {
                 </Field>
                 {!editing && (
                   <Field label="Senha temporária *">
-                    <input style={styles.input} type="password" value={form.password} onChange={(e) => change("password", e.target.value)} minLength={12} maxLength={128} required />
+                    <SenhaInput style={styles.input} autoComplete="new-password" value={form.password} onChange={(e) => change("password", e.target.value)} minLength={8} maxLength={128} required />
+                    <p className="ic-senha-regra">{SENHA_REGRA_TEXTO}</p>
                   </Field>
                 )}
               </FormSection>
@@ -706,16 +710,17 @@ function PlatformUsers() {
             />
             <div style={{ padding: 22 }}>
               <Field label="Nova senha temporária *">
-                <input
+                <SenhaInput
                   autoFocus
                   style={styles.input}
-                  type="password"
-                  minLength={12}
+                  autoComplete="new-password"
+                  minLength={8}
                   maxLength={128}
                   value={passwordValue}
                   onChange={(e) => setPasswordValue(e.target.value)}
                   required
                 />
+                <p className="ic-senha-regra">{SENHA_REGRA_TEXTO}</p>
               </Field>
               <p style={{ color: "#7b6d82", fontSize: 12, lineHeight: 1.5 }}>
                 O colaborador será obrigado a alterar esta senha no próximo acesso.

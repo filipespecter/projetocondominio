@@ -1,3 +1,4 @@
+import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import BaseService from "./BaseService.js";
 import AuthService from "./AuthService.js";
 import userRepository from "../repositories/UserRepository.js";
@@ -63,12 +64,7 @@ class UserService extends BaseService {
       );
     }
 
-    if (String(password).length < 12) {
-      throw new ApiError(
-        "A senha deve possuir pelo menos 12 caracteres.",
-        400
-      );
-    }
+    validatePasswordPolicy(password, "senha");
   }
 
   /**

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
+import { passwordField } from "./passwordSchema.js";
 
 /**
  * Valores permitidos pelo schema.prisma.
@@ -255,16 +256,7 @@ const birthDateSchema = z
 /**
  * Senha inicial do morador.
  */
-const passwordSchema = z
-  .string()
-  .min(
-    12,
-    "A senha deve possuir pelo menos 12 caracteres."
-  )
-  .max(
-    128,
-    "A senha deve possuir no máximo 128 caracteres."
-  );
+const passwordSchema = passwordField("senha");
 
 /**
  * Criação de morador.

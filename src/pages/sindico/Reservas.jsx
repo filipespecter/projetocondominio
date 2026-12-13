@@ -8,6 +8,7 @@ import {
 import reservationApi from "../../Services/reservationApi.js";
 import commonAreaApi from "../../Services/commonAreaApi.js";
 import residentApi from "../../Services/residentApi.js";
+import { IconeCalendario, CalendarioHoje } from "../../components/IconeCalendario.jsx";
 
 function Reservas() {
   const estadoInicialReserva = {
@@ -698,7 +699,7 @@ function Reservas() {
       <section style={styles.hero}>
         <div style={styles.heroLeft}>
           <span style={styles.heroBadge}>
-            📅 Central de reservas
+            <IconeCalendario /> Central de reservas
           </span>
 
           <h1 style={styles.title}>
@@ -802,7 +803,7 @@ function Reservas() {
         {reservasOrdenadas.length === 0 ? (
           <div style={styles.empty}>
             <div style={styles.emptyIcon}>
-              📅
+              <CalendarioHoje />
             </div>
 
             <h3 style={styles.emptyTitle}>

@@ -17,6 +17,7 @@ import {
 
 import platformApi from "../../Services/platformApi.js";
 import ClientPasswordReset from "../../components/ClientPasswordReset.jsx";
+import { ClientPlanEditor, ClientDeleteZone } from "../../components/ClientPlanAndDelete.jsx";
 import {
   PlatformCard,
   PlatformEmpty,
@@ -289,7 +290,15 @@ function PlatformClients() {
               setData(current=>({...current,items:(current?.items||[]).map(item=>item.id===selected.id?{...item,...patch}:item)}));
             }}/>
             <PlatformClientWhatsApp key={`whatsapp-${selected.id}`} client={selected} />
+            <ClientPlanEditor key={`plan-${selected.id}`} client={selected} onChanged={patch=>{
+              setSelected(current=>current?.id===selected.id?{...current,...patch}:current);
+              setData(current=>({...current,items:(current?.items||[]).map(item=>item.id===selected.id?{...item,...patch}:item)}));
+            }}/>
             <ClientPasswordReset key={selected.id} client={selected} />
+            <ClientDeleteZone key={`delete-${selected.id}`} client={selected} onDeleted={id=>{
+              setSelected(null);
+              setData(current=>({...current,items:(current?.items||[]).filter(item=>item.id!==id)}));
+            }}/>
             <div style={styles.modalFooter}>
               <span><FaPhone /> Central mantém controle de plano, acesso e cobrança deste cliente.</span>
               <button type="button" style={styles.filterButton} onClick={() => setSelected(null)}>Fechar</button>

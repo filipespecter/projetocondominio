@@ -15,6 +15,8 @@ import {
 import { useState, useEffect } from "react";
 import logoStarSimbolo from "../assets/images/logo-star-infinity-simbolo.png";
 import { completeFirstAccess } from "../utils/completeFirstAccess.js";
+import SenhaInput from "../components/SenhaInput.jsx";
+import { erroSenha, SENHA_REGRA_TEXTO } from "../utils/senhaPolicy.js";
 
 
 import authApi, {
@@ -690,8 +692,9 @@ function Login() {
     if (trocandoSenha) return;
     setErro("");
 
-    if (novaSenha.length < 12) {
-      setErro("A nova senha deve possuir pelo menos 12 caracteres.");
+    const problemaSenha = erroSenha(novaSenha, "nova senha");
+    if (problemaSenha) {
+      setErro(problemaSenha);
       return;
     }
     if (novaSenha !== confirmacaoNovaSenha) {
@@ -756,6 +759,9 @@ function Login() {
   }
 
   async function redefinirSenhaRecuperacao() {
+    const problemaSenha = erroSenha(recuperacaoNovaSenha, "nova senha");
+    if (problemaSenha) { setRecuperacaoMensagem(problemaSenha); return; }
+    if (recuperacaoNovaSenha !== recuperacaoConfirmacao) { setRecuperacaoMensagem("A confirmação da nova senha não corresponde."); return; }
     setRecuperacaoCarregando(true); setRecuperacaoMensagem("");
     try {
       await authApi.confirmPasswordReset({ portalType: tipo, email: recuperacaoEmail.trim().toLowerCase(), code: recuperacaoCodigo.trim(), newPassword: recuperacaoNovaSenha, newPasswordConfirmation: recuperacaoConfirmacao });
@@ -787,11 +793,12 @@ function Login() {
           <p style={styles.subtitle}>Por segurança, a senha temporária precisa ser alterada antes de acessar o sistema.</p>
           <div style={styles.inputGroup}>
             <label style={styles.label}>Nova senha</label>
-            <input type="password" style={styles.input} value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} autoFocus />
+            <SenhaInput style={styles.input} autoComplete="new-password" maxLength={128} value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} autoFocus />
+            <p className={`ic-senha-regra${erroSenha(novaSenha) ? "" : " ok"}`}>{SENHA_REGRA_TEXTO}</p>
           </div>
           <div style={styles.inputGroup}>
             <label style={styles.label}>Confirmar nova senha</label>
-            <input type="password" style={styles.input} value={confirmacaoNovaSenha} onChange={(e) => setConfirmacaoNovaSenha(e.target.value)} />
+            <SenhaInput style={styles.input} autoComplete="new-password" maxLength={128} value={confirmacaoNovaSenha} onChange={(e) => setConfirmacaoNovaSenha(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") concluirTrocaObrigatoria(); }} />
           </div>
           {erro ? <div style={styles.errorBox}>{erro}</div> : null}
           <button type="button" style={{ ...styles.button, background: perfil.gradient }} disabled={trocandoSenha} onClick={concluirTrocaObrigatoria}>
@@ -1163,9 +1170,9 @@ function Login() {
               <label className="ic-recovery-field">E-mail cadastrado<input autoFocus type="email" autoComplete="email" required maxLength={200} value={recuperacaoEmail} disabled={recuperacaoEtapa===2||recuperacaoCarregando} onChange={event=>setRecuperacaoEmail(event.target.value)} placeholder="seuemail@exemplo.com"/></label>
               {recuperacaoEtapa===2&&<>
                 <label className="ic-recovery-field">Código de 6 dígitos<input autoFocus inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} disabled={recuperacaoCarregando} value={recuperacaoCodigo} onChange={event=>setRecuperacaoCodigo(event.target.value.replace(/\D/g,""))} placeholder="000000"/></label>
-                <label className="ic-recovery-field">Nova senha<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={recuperacaoCarregando} value={recuperacaoNovaSenha} onChange={event=>setRecuperacaoNovaSenha(event.target.value)}/></label>
-                <p className="ic-recovery-hint">Use uma frase-senha exclusiva de 12 a 128 caracteres.</p>
-                <label className="ic-recovery-field">Confirmar nova senha<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={recuperacaoCarregando} value={recuperacaoConfirmacao} onChange={event=>setRecuperacaoConfirmacao(event.target.value)}/></label>
+                <label className="ic-recovery-field">Nova senha<SenhaInput autoComplete="new-password" required minLength={8} maxLength={128} disabled={recuperacaoCarregando} value={recuperacaoNovaSenha} onChange={event=>setRecuperacaoNovaSenha(event.target.value)}/></label>
+                <p className="ic-recovery-hint">{SENHA_REGRA_TEXTO}</p>
+                <label className="ic-recovery-field">Confirmar nova senha<SenhaInput autoComplete="new-password" required minLength={8} maxLength={128} disabled={recuperacaoCarregando} value={recuperacaoConfirmacao} onChange={event=>setRecuperacaoConfirmacao(event.target.value)}/></label>
               </>}
               {recuperacaoMensagem&&<div className="ic-recovery-message" role="status" aria-live="polite">{recuperacaoMensagem}</div>}
               <div className="ic-recovery-buttons"><button className="ic-recovery-secondary" type="button" disabled={recuperacaoCarregando} onClick={fecharRecuperacaoSenha}>Cancelar</button><button className="ic-recovery-primary" type="submit" disabled={recuperacaoCarregando}>{recuperacaoCarregando?"Processando…":recuperacaoEtapa===1?"Enviar código":"Criar nova senha"}</button></div>

@@ -9,6 +9,7 @@ import apartmentApi from "../../Services/apartmentApi";
 import residentApi from "../../Services/residentApi";
 import reservationApi from "../../Services/reservationApi";
 import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
+import { erroSenha } from "../../utils/senhaPolicy.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -187,8 +188,8 @@ function Moradores() {
       notify(`Este apartamento já tem ${LIMITE_MORADORES_POR_APARTAMENTO} moradores, o limite por unidade.`, "error");
       return false;
     }
-    if (!editId && createAccess && String(novoMorador.senha || "").length < 12) {
-      notify("A senha inicial deve possuir pelo menos 12 caracteres.", "error");
+    if (!editId && createAccess && erroSenha(novoMorador.senha, "senha inicial")) {
+      notify(erroSenha(novoMorador.senha, "senha inicial"), "error");
       return false;
     }
     return true;
@@ -802,7 +803,7 @@ function Moradores() {
 
                 <input
                   type="password"
-                  minLength="12"
+                  minLength="8"
                   disabled={!!editId || !createAccess}
                   placeholder={editId ? "A senha atual não é exibida" : "Senha temporária de primeiro acesso"}
                   value={novoMorador.senha}

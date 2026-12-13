@@ -123,4 +123,14 @@ platformChargeRoutes.patch(
     )
 );
 
+platformChargeRoutes.delete(
+  "/:id",
+  (req, res, next) =>
+    PlatformChargeController.remove(
+      req,
+      res,
+      next
+    )
+);
+
 export default platformChargeRoutes;

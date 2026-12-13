@@ -129,7 +129,8 @@ class PlatformCondominiumController {
         req.params.id,
         req.body?.planId,
         req.user,
-        requestContext
+        requestContext,
+        { priceInCents: req.body?.priceInCents }
       );
 
       return res.status(200).json({

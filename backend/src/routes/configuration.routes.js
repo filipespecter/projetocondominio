@@ -3,6 +3,7 @@ import {cardCheckoutEnabled, checkoutUrl} from "../utils/mercadoPagoCardOrder.js
 import { isOrderId } from "../utils/mercadoPagoOrder.js";
 import PaymentGatewayOrchestratorService from "../services/PaymentGatewayOrchestratorService.js";
 import { configurationRequest } from "../services/CondominiumRequestsService.js";
+import { previewWipe, executeWipe } from "../services/CondominiumWipeService.js";
 import WahaConnectionService from "../services/WahaConnectionService.js";
 import WhatsAppOnboardingService from "../services/WhatsAppOnboardingService.js";
 import { resetLimiter, whatsappConnectionLimiter, requireTrustedOrigin } from "../middlewares/securityMiddleware.js";
@@ -31,6 +32,9 @@ routes.post("/whatsapp/test", master, async (req,res,next)=>{try {res.json({succ
 routes.post("/messaging/:id/check-delivery", portaria, requireTrustedOrigin, resetLimiter, async(req,res,next)=>{try{res.json({success:true,data:await WahaConnectionService.checkDelivery(req.user,req.params.id)});}catch(e){next(e);}});
 routes.get("/messaging/history", portaria, async(req,res,next)=>{try {const data=await prisma.communicationLog.findMany({where:{condominiumId:req.user.condominiumId,module:"PACKAGE"},orderBy:{createdAt:"desc"},take:50,select:{id:true,createdAt:true,channel:true,recipient:true,status:true,attemptCount:true,provider:true,lastError:true}});res.json({success:true,data});}catch(e){next(e);}});
 routes.post("/messaging/:id/retry", portaria, requireTrustedOrigin, resetLimiter, async(req,res,next)=>{try {if(req.body?.confirmed!==true)throw new ApiError("Confirme a nova tentativa antes de enviar.",422);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id))throw new ApiError("Identificador de aviso inválido.",422);const item=await prisma.communicationLog.findFirst({where:{id:req.params.id,condominiumId:req.user.condominiumId,module:"PACKAGE"}});if(!item)throw new ApiError("Aviso não encontrado.",404); if(item.status!=="FAILED")throw new ApiError("Somente avisos com falha podem ser reenviados.",409);const result=await CommunicationService.send(item.id,req.user);res.json({success:true,data:{status:result.status,message:"Tentativa registrada. Confira o estado da entrega."}});}catch(e){next(e);}});
+// Área de risco: apagar todos os dados do condomínio (síndico mestre, com backup e senha).
+routes.get("/wipe",master,async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await previewWipe(req.user)});}catch(e){next(e);}});
+routes.post("/wipe",master,requireTrustedOrigin,resetLimiter,async(req,res,next)=>{try{if(req.supportSessionId)throw new ApiError("Durante o suporte da Central não é possível apagar os dados do condomínio.",403);res.set("Cache-Control","no-store").json({success:true,data:await executeWipe(req.user,req.body,{requestId:req.requestId??null,ipAddress:req.ip??null,userAgent:req.headers["user-agent"]??null})});}catch(e){next(e);}});
 routes.post("/requests",master,requireTrustedOrigin,resetLimiter,async(req,res,next)=>{try{res.json({success:true,data:await configurationRequest(req.user,req.body)});}catch(e){next(e);}});
 routes.post("/subscription-charges/:id/issue",master,requireTrustedOrigin,resetLimiter,async(req,res,next)=>{
  try{

@@ -10,6 +10,8 @@ import autoTable from "jspdf-autotable";
 import { exportSheets, objectRows } from "../../utils/excelExport.js";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import platformApi from "../../Services/platformApi.js";
+import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
+import { Trash2 } from "lucide-react";
 
 import {
   PlatformButton,
@@ -20,6 +22,24 @@ import {
   PlatformPageHeader,
   platformTableStyles,
 } from "../../components/PlatformUi.jsx";
+
+/** Mensagem completa do erro da API (com detalhes e código), para aparecer na tela e não só no console. */
+function mensagemErro(err) {
+  if (!err) return null;
+  const partes = [err.message || "Não foi possível concluir a operação."];
+  const det = err.details ?? err.payload?.details;
+  if (Array.isArray(det)) {
+    const textos = det.map((d) => (typeof d === "string" ? d : d?.message)).filter(Boolean);
+    if (textos.length) partes.push(textos.join(" "));
+  } else if (det && typeof det === "object") {
+    const causa = det.providerResponse?.message || det.providerMessage || det.reason || det.message;
+    if (causa && causa !== partes[0]) partes.push(String(causa));
+  }
+  const codigo = err.payload?.requestId;
+  if (codigo) partes.push(`Código do erro: ${String(codigo).slice(0, 8)}.`);
+  if (err.status === 0 || err.name === "TypeError") partes.push("Verifique a conexão com o servidor.");
+  return partes.join(" ");
+}
 
 const STATUS_LABELS = {
   PENDING: "Pendente",
@@ -144,11 +164,6 @@ function PlatformFinance() {
   ] = useState(null);
 
   const [
-    methodType,
-    setMethodType,
-  ] = useState("PIX");
-
-  const [
     dueDate,
     setDueDate,
   ] = useState("");
@@ -260,7 +275,7 @@ function PlatformFinance() {
       );
     } catch (err) {
       setError(
-        err?.message ??
+        mensagemErro(err) ??
         "Falha ao carregar financeiro."
       );
     } finally {
@@ -309,7 +324,7 @@ function PlatformFinance() {
       );
     } catch (err) {
       setError(
-        err?.message ??
+        mensagemErro(err) ??
         "Falha ao carregar dados financeiros do condomínio."
       );
     } finally {
@@ -378,70 +393,30 @@ function PlatformFinance() {
     );
   }, [activeSubscription]);
 
-  async function configurePrimaryMethod() {
-    if (!selectedId) {
-      return;
-    }
+  const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
+  const chargesVisiveis = mostrarCanceladas ? charges : charges.filter((c) => c.status !== "CANCELED");
 
-    setBusyId("method");
-    setError("");
-    setSuccess("");
-    setGeneratedPayment(null);
+  // Todo erro também aparece em aviso na tela (antes ficava só no topo ou no console).
+  useEffect(() => { if (error) notify(error, "error"); }, [error]);
 
+  async function removeCharge(charge) {
+    const emitida = Boolean(charge.providerChargeId || charge.pixCopyPaste || charge.paymentUrl || charge.boletoBarcode);
+    const ok = await confirmDialog(
+      `Remover a cobrança de ${money(charge.amountInCents)} com vencimento em ${dateLabel(charge.dueDate)}?` +
+      (emitida ? " O Pix ou boleto já emitido será cancelado no Mercado Pago antes." : "") +
+      " Ela sai da lista e fica guardada como cancelada no histórico.",
+      { title: "Remover cobrança", danger: true, confirmText: "Remover", cancelText: "Voltar" }
+    );
+    if (!ok) return;
+    setBusyId(charge.id); setError(""); setSuccess(""); setGeneratedPayment(null);
     try {
-      if (
-        primaryMethod
-      ) {
-        await platformApi.finance
-          .updatePaymentMethod(
-            selectedId,
-            primaryMethod.id,
-            {
-              type: methodType,
-              provider:
-                "MERCADO_PAGO",
-              priority:
-                "PRIMARY",
-            }
-          );
-
-        if (
-          primaryMethod.status !==
-          "ACTIVE"
-        ) {
-          await platformApi.finance
-            .changePaymentMethodStatus(
-              selectedId,
-              primaryMethod.id,
-              "ACTIVE"
-            );
-        }
-      } else {
-        await platformApi.finance
-          .createPaymentMethod(
-            selectedId,
-            {
-              type: methodType,
-              provider:
-                "MERCADO_PAGO",
-              priority:
-                "PRIMARY",
-            }
-          );
-      }
-
-      setSuccess(
-        `Método principal ${methodType} configurado.`
-      );
-
-      await loadDetails(
-        selectedId
-      );
+      const r = await platformApi.finance.removeCharge(charge.id);
+      const msg = r?.canceledAtGateway ? "Cobrança removida e pagamento cancelado no Mercado Pago." : "Cobrança removida.";
+      setSuccess(msg); notify(msg, "success");
+      await Promise.all([loadDetails(selectedId), platformApi.finance.chargeStatistics().then(setStats)]);
     } catch (err) {
-      setError(
-        err?.message ??
-        "Não foi possível configurar o método de pagamento."
-      );
+      setError(mensagemErro(err) ?? "Não foi possível remover a cobrança.");
+      await loadDetails(selectedId).catch(() => {});
     } finally {
       setBusyId(null);
     }
@@ -524,7 +499,7 @@ function PlatformFinance() {
       ]);
     } catch (err) {
       setError(
-        err?.message ??
+        mensagemErro(err) ??
         "Não foi possível criar a cobrança."
       );
     } finally {
@@ -579,7 +554,7 @@ function PlatformFinance() {
       ]);
     } catch (err) {
       setError(
-        err?.message ??
+        mensagemErro(err) ??
         "Não foi possível processar a cobrança no Mercado Pago."
       );
     } finally {
@@ -759,7 +734,7 @@ function PlatformFinance() {
             </h3>
 
             <p style={styles.help}>
-              Selecione um condomínio aprovado para configurar o método principal, criar a cobrança e solicitar PIX ou boleto.
+              Selecione um condomínio aprovado para criar a cobrança e gerar Pix ou boleto.
             </p>
           </div>
         </div>
@@ -832,60 +807,9 @@ function PlatformFinance() {
               </strong>
             </div>
 
-            <div>
-              <span style={styles.miniLabel}>
-                Método principal
-              </span>
-              <strong style={styles.miniValue}>
-                {activePrimaryMethod
-                  ?.type ??
-                  "Não configurado"}
-              </strong>
-            </div>
           </div>
         )}
 
-        <div style={styles.formGrid}>
-          <label style={styles.field}>
-            <span style={styles.fieldLabel}>
-              Método principal
-            </span>
-
-            <select
-              value={methodType}
-              onChange={(event) =>
-                setMethodType(
-                  event.target.value
-                )
-              }
-              style={styles.input}
-              disabled={!selectedId}
-            >
-              <option value="PIX">
-                PIX
-              </option>
-              <option value="BOLETO">
-                Boleto
-              </option>
-            </select>
-          </label>
-
-          <div style={styles.fieldAction}>
-            <PlatformButton
-              disabled={
-                !selectedId ||
-                busyId === "method"
-              }
-              onClick={
-                configurePrimaryMethod
-              }
-            >
-              {busyId === "method"
-                ? "Salvando..."
-                : "Salvar método"}
-            </PlatformButton>
-          </div>
-        </div>
 
         <div style={styles.formGrid}>
           <label style={styles.field}>
@@ -946,7 +870,7 @@ function PlatformFinance() {
           </div>
         </div>
 
-        {methodType === "BOLETO" && (
+        {(
           <p style={styles.warning}>
             Para boleto, o cadastro do condomínio precisa possuir e-mail, CEP, rua, número, bairro, cidade e estado. Esses dados são validados antes da emissão do boleto.
           </p>
@@ -1084,7 +1008,7 @@ function PlatformFinance() {
             </h3>
 
             <p style={styles.help}>
-              Cobranças pendentes podem ser enviadas para pagamento (PIX ou boleto) usando o método principal configurado acima.
+              Em cada cobrança pendente, use Gerar Pix ou Gerar boleto. A lixeira remove a cobrança (cancela também no Mercado Pago, se já tiver sido emitida).
             </p>
           </div>
 
@@ -1104,10 +1028,20 @@ function PlatformFinance() {
           </PlatformButton>
         </div>
 
+        {charges.some((c) => c.status === "CANCELED") && (
+          <label style={styles.toggleCanceladas}>
+            <input type="checkbox" checked={mostrarCanceladas} onChange={(e) => setMostrarCanceladas(e.target.checked)} />
+            Mostrar canceladas ({charges.filter((c) => c.status === "CANCELED").length})
+          </label>
+        )}
+
+        {error && <div role="alert" style={styles.inlineError}>{error}</div>}
+        {success && !error && <div role="status" style={styles.inlineSuccess}>{success}</div>}
+
         {loadingDetails ? (
           <PlatformLoading text="Carregando cobranças..." />
-        ) : charges.length === 0 ? (
-          <PlatformEmpty text="Nenhuma cobrança encontrada para este condomínio." />
+        ) : chargesVisiveis.length === 0 ? (
+          <PlatformEmpty text={charges.length ? "Nenhuma cobrança em aberto. Use \"Mostrar canceladas\" para ver o histórico." : "Nenhuma cobrança encontrada para este condomínio."} />
         ) : (
           <div
             style={
@@ -1139,49 +1073,49 @@ function PlatformFinance() {
                   <th style={platformTableStyles.th}>
                     Ação
                   </th>
+                  <th style={{ ...platformTableStyles.th, width: 56, textAlign: "center" }}>
+                    Remover
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
-                {charges.map(
+                {chargesVisiveis.map(
                   (charge) => (
                     <tr
                       key={charge.id}
                     >
-                      <td style={platformTableStyles.td}>
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
                         {dateLabel(
                           charge.dueDate
                         )}
                       </td>
 
-                      <td style={platformTableStyles.td}>
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
                         {money(
                           charge.amountInCents
                         )}
                       </td>
 
-                      <td style={platformTableStyles.td}>
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
                         {STATUS_LABELS[
                           charge.status
                         ] ??
                           charge.status}
                       </td>
 
-                      <td style={platformTableStyles.td}>
-                        {charge
-                          .paymentMethod
-                          ?.type ??
-                          activePrimaryMethod
-                            ?.type ??
-                          "-"}
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
+                        {({ PIX: "Pix", BOLETO: "Boleto", CREDIT_CARD: "Cartão", CARD: "Cartão" })[charge.paymentMethod?.type] ??
+                          ({ BOLETO_ORDERS: "Boleto", CARD_ORDERS: "Cartão" })[charge.metadata?.gatewayAttemptKind] ??
+                          (charge.pixCopyPaste ? "Pix" : "-")}
                       </td>
 
-                      <td style={platformTableStyles.td}>
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
                         {charge.provider ??
                           "-"}
                       </td>
 
-                      <td style={platformTableStyles.td}>
+                      <td style={{ ...platformTableStyles.td, whiteSpace: "nowrap" }}>
                         {charge.metadata?.gatewayAttemptPending ? "Em verificação" :
                           ["PENDING","OVERDUE","FAILED"].includes(charge.status) &&
                           !charge.providerChargeId && !charge.paymentUrl && !charge.pixCopyPaste && !charge.boletoBarcode ? (
@@ -1208,6 +1142,13 @@ function PlatformFinance() {
                           "-"
                         )}
                       </td>
+                      <td style={{ ...platformTableStyles.td, textAlign: "center" }}>
+                        {["PENDING","OVERDUE","FAILED"].includes(charge.status) && !charge.metadata?.gatewayAttemptPending ? (
+                          <button type="button" style={styles.trash} disabled={busyId===charge.id} onClick={()=>removeCharge(charge)} aria-label={`Remover cobrança de ${money(charge.amountInCents)} com vencimento em ${dateLabel(charge.dueDate)}`} title="Remover cobrança">
+                            <Trash2 size={17} />
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   )
                 )}
@@ -1221,6 +1162,10 @@ function PlatformFinance() {
 }
 
 const styles = {
+  trash: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 36, height: 36, borderRadius: 10, border: "1px solid #f5c2c7", background: "#fff5f5", color: "#b42335", cursor: "pointer" },
+  inlineError: { margin: "0 0 12px", padding: "11px 14px", borderRadius: 10, background: "#fff1f2", border: "1px solid #fecaca", color: "#b42335", fontSize: 13.5, lineHeight: 1.5 },
+  inlineSuccess: { margin: "0 0 12px", padding: "11px 14px", borderRadius: 10, background: "#ecfdf3", border: "1px solid #bbf7d0", color: "#166534", fontSize: 13.5 },
+  toggleCanceladas: { display: "inline-flex", gap: 8, alignItems: "center", margin: "0 0 12px", fontSize: 13, fontWeight: 600, color: "#5b4b70", cursor: "pointer" },
   executiveGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: "14px" },
   executiveValue: { display: "block", marginTop: "9px", color: "var(--ic-primary-deep)", fontSize: "23px" },
   statsGrid: {
