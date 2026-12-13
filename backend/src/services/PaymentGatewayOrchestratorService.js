@@ -255,6 +255,66 @@ class PaymentGatewayOrchestratorService {
     return {url:payment.paymentUrl};
   }
 
+  /**
+   * Central → Financeiro → lixeira: remove (cancela) uma cobrança em aberto.
+   * Se já foi emitido Pix ou boleto no Mercado Pago, cancela lá primeiro e confere;
+   * se o cliente já pagou, nada é cancelado e o pagamento é registrado.
+   * A cobrança fica guardada como "Cancelada" (histórico e auditoria).
+   */
+  async removeCharge(id, user, requestContext = null, db = prisma, gateway = null) {
+    if (!user?.id || !["PLATFORM_OWNER", "PLATFORM_ADMIN"].includes(user.role)) throw new ApiError("Somente o proprietário ou um administrador da Central pode remover cobranças.", 403);
+    const charge = await ChargeService.findById(id);
+    if (!["PENDING", "OVERDUE", "FAILED"].includes(charge.status)) {
+      throw new ApiError(`Só é possível remover cobranças pendentes, vencidas ou com falha. Esta está ${({PAID:"paga",CANCELED:"cancelada",REFUNDED:"estornada"})[charge.status] ?? charge.status}.`, 409);
+    }
+    if (charge.metadata?.gatewayAttemptPending) throw new ApiError("Há uma emissão em andamento no Mercado Pago para esta cobrança. Aguarde alguns minutos e tente de novo.", 409);
+    let cancelouNoGateway = false;
+    if (charge.providerChargeId) {
+      if (charge.provider !== "MERCADO_PAGO" || !isOrderId(charge.providerChargeId)) {
+        throw new ApiError("Esta cobrança tem um pagamento aberto no Mercado Pago que não pode ser cancelado por aqui. Aguarde o vencimento ou cancele no painel do Mercado Pago.", 409);
+      }
+      gateway = gateway ?? PaymentGatewayService.getProvider("MERCADO_PAGO");
+      gateway.ensureConfigured();
+      const ler = async () => { const pay = await gateway.getOrderPayment(charge.providerChargeId); assertPaymentMatches(charge, pay, charge.providerChargeId); return pay; };
+      let pay = await ler();
+      if (pay.status === "approved") {
+        await this.applyPixOrder(id, pay, { requestContext });
+        throw new ApiError("Esta cobrança já foi paga no Mercado Pago. Ela foi marcada como paga e não foi removida.", 409);
+      }
+      if (pay.status === "pending") {
+        const key = crypto.createHash("sha256").update(`InfinityCondo:remove-charge:${id}:${charge.providerChargeId}`).digest("hex");
+        try { await gateway.cancelOrder(charge.providerChargeId, key); } catch { /* confirma lendo a ordem de novo */ }
+        pay = await ler();
+        if (pay.status === "approved") {
+          await this.applyPixOrder(id, pay, { requestContext });
+          throw new ApiError("Esta cobrança foi paga enquanto era removida. Ela foi marcada como paga.", 409);
+        }
+      }
+      if (!["cancelled", "canceled", "rejected", "expired", "refunded"].includes(pay.status)) {
+        throw new ApiError("O Mercado Pago ainda não confirmou o cancelamento do pagamento. Nada foi removido; tente de novo em instantes.", 409);
+      }
+      cancelouNoGateway = true;
+    }
+    const updated = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Charge" WHERE id=${id}::uuid FOR UPDATE`;
+      const current = await tx.charge.findUnique({ where: { id } });
+      if (!current || !["PENDING", "OVERDUE", "FAILED"].includes(current.status) || current.providerChargeId !== charge.providerChargeId) {
+        throw new ApiError("A cobrança mudou enquanto era removida. Atualize a lista.", 409);
+      }
+      await tx.paymentTransaction.updateMany({ where: { chargeId: id, status: "PENDING" }, data: { status: "CANCELED" } });
+      const result = await tx.charge.update({ where: { id }, data: { status: "CANCELED", canceledAt: new Date() } });
+      await tx.auditLog.create({ data: {
+        condominiumId: current.condominiumId, userId: user.id, userName: user.name ?? null, userRole: user.role,
+        module: "CHARGE", action: "DELETE", referenceId: id, requestId: requestContext?.requestId ?? null,
+        ipAddress: requestContext?.ipAddress ?? null, userAgent: requestContext?.userAgent ?? null,
+        details: `Cobrança de R$ ${(current.amountInCents / 100).toFixed(2).replace(".", ",")} com vencimento em ${new Date(current.dueDate).toISOString().slice(0, 10).split("-").reverse().join("/")} removida pela Central${cancelouNoGateway ? " (pagamento cancelado no Mercado Pago)" : ""}.`,
+        beforeData: { status: current.status, providerChargeId: current.providerChargeId }, afterData: { status: "CANCELED" },
+      } });
+      return result;
+    });
+    return { charge: updated, canceledAtGateway: cancelouNoGateway };
+  }
+
   async switchPixToBoleto(id, user, requestContext, db=prisma, gateway=PaymentGatewayService.getProvider("MERCADO_PAGO")) {
     return this.switchOrderPayment(id,user,requestContext,"BOLETO",db,gateway);
   }

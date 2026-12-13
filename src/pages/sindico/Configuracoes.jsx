@@ -1,5 +1,6 @@
 import {FiSettings,FiCreditCard,FiAlertTriangle} from "react-icons/fi";
 import CondominiumRequests from "../../components/CondominiumRequests.jsx";
+import ApagarDadosCondominio from "../../components/ApagarDadosCondominio.jsx";
 import ExportacaoDados from "../../components/ExportacaoDados.jsx";
 import PreferenciasReservasAlertas from "../../components/PreferenciasReservasAlertas.jsx";
 import "../../styles/preferenciasAlertas.css";
@@ -11,6 +12,7 @@ import configurationApi from "../../Services/configurationApi.js";
 import { applyCondominiumTheme } from "../../utils/condominiumTheme.js";
 import { mascaraCNPJ, mascaraTelefone } from "../../utils/mascaras.js";
 import { rotulo } from "../../utils/rotulosPtBr.js";
+import { erroSenha } from "../../utils/senhaPolicy.js";
 
 function Configuracoes() {
   const [abaAtiva, setAbaAtiva] = useState("dados");
@@ -120,7 +122,7 @@ function Configuracoes() {
   async function salvarUsuarioAdministrativo() {
     if (!isMestre) return notify("Apenas o Síndico Mestre pode gerenciar usuários.", "error");
     if (!novoUsuario.nome || !novoUsuario.usuario || (!editId && !novoUsuario.senha)) return notify("Preencha nome, usuário e senha.", "error");
-    if (novoUsuario.senha && novoUsuario.senha.length < 12) return notify("A senha deve possuir pelo menos 12 caracteres.", "error");
+    if (novoUsuario.senha && erroSenha(novoUsuario.senha)) return notify(erroSenha(novoUsuario.senha), "error");
 
     await executar(async () => {
       if (editId) await configurationApi.updateUser(editId, novoUsuario);
@@ -151,7 +153,7 @@ function Configuracoes() {
   async function alterarCredenciaisMestre() {
     if (!isMestre) return notify("Apenas o Síndico Mestre pode alterar estas credenciais.", "error");
     if (!credenciaisMestre.usuario) return notify("Informe o novo usuário.", "error");
-    if (credenciaisMestre.senha && credenciaisMestre.senha.length < 12) return notify("A senha deve possuir pelo menos 12 caracteres.", "error");
+    if (credenciaisMestre.senha && erroSenha(credenciaisMestre.senha)) return notify(erroSenha(credenciaisMestre.senha), "error");
     if (credenciaisMestre.senha && credenciaisMestre.senha !== credenciaisMestre.confirmarSenha) return notify("As senhas não conferem.", "error");
 
     await executar(async () => {
@@ -185,7 +187,7 @@ function Configuracoes() {
       {isMestre&&<div className="ic-nov-full"><button className="ic-pkg-primary">Salvar alterações</button> <small>A Central será avisada quando os dados forem atualizados.</small></div>}</form></section>
       <aside className="ic-nov-aside"><section className="ic-nov-card"><h2>Plano e acesso</h2><strong>{config.plano}</strong>{isMestre&&<p><a className="ic-pkg-primary" href="/dashboard/financeiro#assinatura"><FiCreditCard/> Pagar assinatura</a></p>}</section>{isMestre&&<section className="ic-nov-card"><h2><FiAlertTriangle/> Área de risco</h2><button type="button" className="ic-pkg-outline" onClick={()=>setAbaAtiva("risco")}>Reiniciar cadastros</button></section>}</aside></div>}
       {abaAtiva==="plano"&&<section className="ic-nov-card"><h2>Plano e acesso</h2><p>{config.plano}</p>{isMestre&&<a className="ic-pkg-primary" href="/dashboard/financeiro#assinatura">Ver assinatura e pagamento</a>}</section>}
-      {abaAtiva==="risco"&&isMestre&&<CondominiumRequests mode="RESET" condominium={config.nomeCondominio}/>}
+      {abaAtiva==="risco"&&isMestre&&<ApagarDadosCondominio/>}
       {abaAtiva==="cnpj"&&isMestre&&<CondominiumRequests mode="CNPJ"/>}
       {abaAtiva==="aparencia"&&<section className="ic-nov-card"><h2>Aparência</h2><div className="ic-nov-fields">
             <Campo label="Personalização visual">

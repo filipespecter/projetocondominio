@@ -97,11 +97,20 @@ const platformApi = {
       );
     },
 
-    async changePlan(id, planId) {
+    async changePlan(id, planId, priceInCents) {
       return dataOf(
         await api.patch(
           `/v1/platform/condominiums/${id}/plan`,
-          { planId }
+          priceInCents === undefined || priceInCents === null ? { planId } : { planId, priceInCents }
+        )
+      );
+    },
+
+    async remove(id, confirmName, reason = "") {
+      return dataOf(
+        await api.delete(
+          `/v1/platform/condominiums/${id}`,
+          { body: { confirmName, reason } }
         )
       );
     },
@@ -432,6 +441,14 @@ const platformApi = {
     async charge(id) {
       return dataOf(
         await api.get(
+          `/v1/platform/charges/${id}`
+        )
+      );
+    },
+
+    async removeCharge(id) {
+      return dataOf(
+        await api.delete(
           `/v1/platform/charges/${id}`
         )
       );

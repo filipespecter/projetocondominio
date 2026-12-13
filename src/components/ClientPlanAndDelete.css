@@ -1,0 +1,28 @@
+.ic-client-card{margin:20px 26px;padding:22px;background:#faf7fe;border:1px solid #e1d4f0;border-radius:18px;color:#322040;font-family:inherit}
+.ic-client-card *{box-sizing:border-box}
+.ic-client-card h3{margin:0 0 10px;font-size:19px;color:#321a49}
+.ic-client-card p{font-size:13px;line-height:1.65;margin:0 0 12px;overflow-wrap:anywhere}
+.ic-client-card-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.ic-client-card-form label{display:grid;gap:8px;font-size:13px;font-weight:700;color:#402b52}
+.ic-client-card-form small{font-weight:400;color:#6b5b7b;font-size:12px}
+.ic-client-card-wide,.ic-client-card-actions{grid-column:1/-1}
+.ic-client-card-form input,.ic-client-card-form select{display:block;width:100%;min-height:46px;padding:12px;border:1px solid #cab9da;border-radius:11px;color:#281a35;background:#fff;font:inherit;font-weight:400}
+.ic-client-card-form input:focus-visible,.ic-client-card-form select:focus-visible{outline:3px solid #e2cff4;border-color:#7435a7}
+.ic-client-card-actions{display:flex;gap:10px;flex-wrap:wrap}
+.ic-client-card-primary,.ic-client-card-secondary,.ic-client-card-danger{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:11px 16px;border-radius:11px;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.ic-client-card-primary{background:#7435a7;color:#fff;border:1px solid #7435a7}
+.ic-client-card-secondary{background:#fff;color:#653087;border:1px solid #cdb7df}
+.ic-client-card-danger{background:#b42335;color:#fff;border:1px solid #b42335}
+.ic-client-card button:disabled{opacity:.55;cursor:not-allowed}
+.ic-client-card-note{color:#6b5b7b}
+.ic-client-card-message{padding:12px 14px;background:#fff;border:1px solid #e0d5ed;border-radius:10px;margin-top:14px!important}
+.ic-client-danger{background:#fff7f7;border-color:#f5c2c7}
+.ic-client-danger h3{color:#8f1d2c}
+@media(max-width:640px){.ic-client-card{margin:16px 12px;padding:16px}.ic-client-card-form{grid-template-columns:minmax(0,1fr)}.ic-client-card-form input,.ic-client-card-form select{font-size:16px}.ic-client-card button{width:100%}}
+.ic-client-card-campo{display:grid;gap:8px;font-size:13px;font-weight:700;color:#402b52}
+.ic-client-card-simnao{display:inline-flex;width:max-content;border:1px solid #cdb7df;border-radius:11px;overflow:hidden}
+.ic-client-card-simnao button{border:0;background:#fff;color:#653087;font:inherit;font-weight:800;padding:10px 20px;min-height:44px;cursor:pointer}
+.ic-client-card-simnao button.is-on{background:#7435a7;color:#fff}
+.ic-client-card-resumo{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #e0d5ed;font-size:13.5px;color:#402b52}
+.ic-client-card-resumo b{color:#2b1746}
+.ic-client-card-resumo.is-erro{border-color:#fecaca;background:#fff1f2}

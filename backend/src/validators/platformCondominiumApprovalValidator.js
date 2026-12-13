@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
+import { passwordField } from "./passwordSchema.js";
 
 function formatValidationErrors(
   zodError
@@ -63,16 +64,7 @@ const approvalSchema =
           ),
 
       password:
-        z
-          .string()
-          .min(
-            8,
-            "A senha temporária deve possuir pelo menos 12 caracteres."
-          )
-          .max(
-            128,
-            "A senha temporária deve possuir no máximo 128 caracteres."
-          ),
+        passwordField("senha temporária"),
 
       passwordConfirmation:
         z

@@ -406,6 +406,7 @@ class PlatformCondominiumService {
         }, null),
         subscription: subscription ? {
           id: subscription.id,
+          planId: subscription.planId,
           status: subscription.status,
           billingStatus,
           priceInCents: subscription.priceInCents,
@@ -444,7 +445,17 @@ class PlatformCondominiumService {
   /**
    * Troca o plano de um cliente já aprovado sem reiniciar o ciclo de cobrança.
    */
-  async changeClientPlan(condominiumId, planId, platformAdmin, requestContext = null) {
+  async changeClientPlan(condominiumId, planId, platformAdmin, requestContext = null, options = {}) {
+    const customPrice = options?.priceInCents;
+    let priceOverride = null;
+    if (customPrice !== undefined && customPrice !== null && customPrice !== "") {
+      const value = Number(customPrice);
+      if (!Number.isInteger(value) || value < 0 || value > 100000000) {
+        throw new ApiError("Informe um valor mensal válido para o plano do cliente.", 400);
+      }
+      priceOverride = value;
+    }
+
     if (!platformAdmin?.id || !["PLATFORM_OWNER", "PLATFORM_ADMIN"].includes(platformAdmin.role)) {
       throw new ApiError("Administrador da plataforma não identificado.", 403);
     }
@@ -482,12 +493,44 @@ class PlatformCondominiumService {
       include: { plan: true },
     });
 
+    const newPrice = priceOverride ?? plan.monthlyPriceInCents;
+
     if (!subscription) {
-      throw new ApiError("Cliente não possui assinatura ativa para troca de plano.", 409);
+      // Cliente aprovado sem assinatura: a Central cria a assinatura direto no plano escolhido.
+      const start = new Date();
+      const end = new Date(start);
+      const months = { MONTHLY: 1, QUARTERLY: 3, SEMIANNUAL: 6, ANNUAL: 12 }[plan.billingCycle] ?? 1;
+      end.setMonth(end.getMonth() + months);
+      const created = await prisma.subscription.create({
+        data: {
+          condominiumId,
+          planId: plan.id,
+          status: condominium.status === "TRIAL" ? "TRIAL" : condominium.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE",
+          billingCycle: plan.billingCycle,
+          priceInCents: newPrice,
+          billingEmail: condominium.email ?? null,
+          billingPhone: condominium.phone ?? null,
+          currentPeriodStart: start,
+          currentPeriodEnd: end,
+          nextDueDate: end,
+        },
+        include: { plan: true },
+      });
+      await AuditLogService.logUpdate({
+        condominiumId,
+        user: platformAdmin,
+        module: "SUBSCRIPTION_PLAN",
+        referenceId: created.id,
+        beforeData: { planId: null },
+        afterData: { planId: created.planId, planCode: created.plan?.code ?? null, planName: created.plan?.name ?? null, priceInCents: created.priceInCents, billingCycle: created.billingCycle },
+        details: "Plano comercial do cliente definido pela Central.",
+        requestContext,
+      });
+      return { condominiumId, subscription: created };
     }
 
-    if (subscription.planId === plan.id) {
-      throw new ApiError("O cliente já utiliza este plano.", 409);
+    if (subscription.planId === plan.id && subscription.priceInCents === newPrice) {
+      throw new ApiError("O cliente já utiliza este plano com este valor.", 409);
     }
 
     const beforeData = {
@@ -505,7 +548,7 @@ class PlatformCondominiumService {
       where: { id: subscription.id },
       data: {
         planId: plan.id,
-        priceInCents: plan.monthlyPriceInCents,
+        priceInCents: newPrice,
         billingCycle: plan.billingCycle,
       },
       include: { plan: true },

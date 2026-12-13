@@ -5,6 +5,7 @@ import packageApi from "../../Services/packageApi.js";
 import authApi from "../../Services/authApi.js";
 import { rotuloUnidade } from "../../utils/unidade.js";
 import { rotuloTurno } from "../../utils/porteiro.js";
+import { IconeCalendario } from "../../components/IconeCalendario.jsx";
 
 function OcorrenciasPorteiro() {
   const estadoInicial={tipo:"Ocorrência",categoria:"",prioridade:"Média",titulo:"",descricao:"",apartamento:"",apartamentoId:"",turno:"",dataPlantao:""};
@@ -427,7 +428,7 @@ function OcorrenciasPorteiro() {
 
                     <div style={styles.metaGrid}>
                       <span>
-                        📅 {item.data} às {item.hora}
+                        <IconeCalendario /> {item.data} às {item.hora}
                       </span>
 
                       <span>

@@ -274,8 +274,25 @@ class DoormanService extends BaseService {
       );
     }
 
-    const code =
+    let code =
       this.normalizeCode(data.code);
+
+    // Códigos de porteiros excluídos continuam reservados no banco.
+    // Se o código automático (P001, P002...) já foi usado por alguém excluído,
+    // usa o próximo livre em vez de estourar erro interno ao salvar.
+    const usedCodes =
+      (await doormanRepository.model.findMany({
+        where: { condominiumId },
+        select: { code: true, deletedAt: true },
+      })) ?? [];
+    const takenByDeleted = usedCodes.some((item) => item.deletedAt && String(item.code).toUpperCase() === code);
+    if (takenByDeleted) {
+      if (!/^P\d+$/.test(code)) {
+        throw new ApiError("Este código pertenceu a um porteiro excluído. Informe outro código.", 409);
+      }
+      const numbers = usedCodes.map((item) => /^P(\d+)$/.exec(String(item.code).toUpperCase())?.[1]).filter(Boolean).map(Number);
+      code = `P${String(Math.max(0, ...numbers) + 1).padStart(3, "0")}`;
+    }
 
     const shift =
       this.validateShift(data.shift);
@@ -478,6 +495,19 @@ class DoormanService extends BaseService {
       ) {
         throw new ApiError(
           "Já existe outro porteiro com este código.",
+          409
+        );
+      }
+
+      const deletedWithCode =
+        await doormanRepository.model.findFirst({
+          where: { condominiumId, code, NOT: { id }, deletedAt: { not: null } },
+          select: { id: true },
+        });
+
+      if (deletedWithCode) {
+        throw new ApiError(
+          "Este código pertenceu a um porteiro excluído. Informe outro código.",
           409
         );
       }

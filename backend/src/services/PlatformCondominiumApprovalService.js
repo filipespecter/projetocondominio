@@ -1,3 +1,4 @@
+import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import Password from "../utils/Password.js";
 import { ApiError } from "../utils/ApiError.js";
 import planRepository from "../repositories/PlanRepository.js";
@@ -290,17 +291,7 @@ class PlatformCondominiumApprovalService {
         data.username
       );
 
-    if (
-      !data.password ||
-      String(
-        data.password
-      ).length < 12
-    ) {
-      throw new ApiError(
-        "A senha temporária deve possuir pelo menos 12 caracteres.",
-        400
-      );
-    }
+    validatePasswordPolicy(data.password, "senha temporária");
 
     if (
       data.password !==

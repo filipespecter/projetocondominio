@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
+import { passwordField } from "./passwordSchema.js";
 
 /**
  * Padroniza os erros de validação do Zod.
@@ -118,19 +119,7 @@ export const changePasswordSchema = z
         "A senha atual é inválida."
       ),
 
-    newPassword: z
-      .string({
-        error:
-          "A nova senha é obrigatória.",
-      })
-      .min(
-        12,
-        "A nova senha deve possuir pelo menos 12 caracteres."
-      )
-      .max(
-        128,
-        "A nova senha deve possuir no máximo 128 caracteres."
-      ),
+    newPassword: passwordField("nova senha"),
 
     newPasswordConfirmation: z
       .string({
@@ -188,7 +177,7 @@ export const confirmPasswordResetSchema = z.object({
   portalType: portalTypeSchema,
   email: z.string().trim().email("Informe um e-mail válido.").max(200).transform(v => v.toLowerCase()),
   code: z.string().trim().regex(/^\d{6}$/, "Informe o código de 6 dígitos."),
-  newPassword: z.string().min(12, "A nova senha deve possuir pelo menos 12 caracteres.").max(128, "A nova senha deve possuir no máximo 128 caracteres."),
+  newPassword: passwordField("nova senha"),
   newPasswordConfirmation: z.string().min(1, "Confirme a nova senha.").max(128, "A confirmação deve possuir no máximo 128 caracteres."),
 }).strict().superRefine((data, ctx) => {
   if (data.newPassword !== data.newPasswordConfirmation) ctx.addIssue({ code: z.ZodIssueCode.custom, path:["newPasswordConfirmation"], message:"A confirmação da nova senha não corresponde." });

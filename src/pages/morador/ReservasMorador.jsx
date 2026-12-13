@@ -12,6 +12,7 @@ import {
 import reservationApi from "../../Services/reservationApi.js";
 import AvisoAntecedencia from "../../components/Morador/AvisoAntecedencia.jsx";
 import commonAreaApi from "../../Services/commonAreaApi.js";
+import { IconeCalendario } from "../../components/IconeCalendario.jsx";
 
 function ReservasMorador() {
   const [morador, setMorador] =
@@ -420,7 +421,7 @@ function ReservasMorador() {
       <div style={styles.hero}>
         <div>
           <span style={styles.heroBadge}>
-            📅 Reservas online
+            <IconeCalendario /> Reservas online
           </span>
 
           <h1 style={styles.title}>
@@ -749,7 +750,7 @@ function ReservasMorador() {
                           </span>
 
                           <span style={styles.dateBadge}>
-                            📅 {item.data ? item.data.split("-").reverse().join("/") : "-"}
+                            <IconeCalendario /> {item.data ? item.data.split("-").reverse().join("/") : "-"}
                           </span>
 
                           <span style={styles.dateBadge}>

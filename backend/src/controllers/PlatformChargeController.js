@@ -166,6 +166,16 @@ class PlatformChargeController {
   }
 
 
+  async remove(req, res, next) {
+    try {
+      const { default: PaymentGatewayOrchestratorService } = await import("../services/PaymentGatewayOrchestratorService.js");
+      const result = await PaymentGatewayOrchestratorService.removeCharge(req.params.id, req.user, this.getRequestContext(req));
+      return res.status(200).json({ success: true, message: result.canceledAtGateway ? "Cobrança removida e pagamento cancelado no Mercado Pago." : "Cobrança removida.", data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async processGateway(
     req,
     res,

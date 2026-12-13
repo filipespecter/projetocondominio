@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
+import { passwordField } from "./passwordSchema.js";
 
 /**
  * Valores permitidos pelo schema.prisma.
@@ -224,16 +225,7 @@ const phoneSchema = z
     "O telefone deve possuir no máximo 20 caracteres."
   );
 
-const passwordSchema = z
-  .string()
-  .min(
-    8,
-    "A senha deve possuir pelo menos 12 caracteres."
-  )
-  .max(
-    128,
-    "A senha deve possuir no máximo 128 caracteres."
-  );
+const passwordSchema = passwordField("senha");
 
 const codeSchema = z
   .string()

@@ -1,6 +1,7 @@
 import prisma from "../config/prisma.js";
 import { ApiError } from "../utils/ApiError.js";
 import AuditLogService from "./AuditLogService.js";
+import { rotulo } from "../utils/rotulosPtBr.js";
 
 /**
  * Exportação de dados do condomínio por período (síndico mestre).
@@ -16,6 +17,8 @@ import AuditLogService from "./AuditLogService.js";
 
 const DIA = 24 * 60 * 60 * 1000;
 const MAX_LINHAS = 20000;
+// Backup completo (todo o histórico) aceita mais linhas por aba.
+const MAX_LINHAS_TUDO = 100000;
 const FUSO = "America/Fortaleza";
 
 export const PERIODOS_EXPORTACAO = [
@@ -25,6 +28,8 @@ export const PERIODOS_EXPORTACAO = [
   { id: "30d", nome: "Último mês", ms: 30 * DIA },
   { id: "90d", nome: "Último trimestre", ms: 90 * DIA },
   { id: "180d", nome: "Últimos 6 meses", ms: 180 * DIA },
+  // Backup completo: tudo o que existe, ativo ou excluído. Exigido antes de "Apagar todos os dados".
+  { id: "tudo", nome: "Todo o histórico (backup completo)", ms: 100 * 365 * DIA },
 ];
 
 const TXT = {
@@ -60,6 +65,7 @@ const idade = (nascimento) => {
 };
 
 function movimento(r, desde) {
+  if (desde.getTime() < Date.now() - 90 * 365 * DIA) return r.deletedAt ? "Excluído" : "Ativo";
   if (r.deletedAt && r.deletedAt >= desde) return "Excluído";
   if (r.createdAt >= desde) return "Novo";
   return "Alterado";
@@ -151,6 +157,37 @@ export const MODULOS_EXPORTACAO = [
     ],
   },
   {
+    id: "visitantes",
+    nome: "Visitantes",
+    modelo: "visitor",
+    incluir: { apartment: { select: { block: true, number: true } } },
+    // Documento (CPF/RG) do visitante não é exportado.
+    colunas: ["Nome", "Unidade", "Telefone", "Tipo de visita", "Veículo", "Placa", "Situação", "Previsto para", "Entrada", "Saída", "Observações"],
+    linha: (r) => [r.name, apto(r.apartment), r.phone ?? "", r.visitType ?? "", r.vehicle ?? "", r.plate ?? "", rotulo(r.status), dataHora(r.expectedAt), dataHora(r.enteredAt), dataHora(r.exitedAt), r.notes ?? ""],
+  },
+  {
+    id: "ocorrencias",
+    nome: "Ocorrências",
+    modelo: "occurrence",
+    incluir: { apartment: { select: { block: true, number: true } } },
+    colunas: ["Título", "Unidade", "Origem", "Tipo", "Categoria", "Prioridade", "Situação", "Descrição", "Resolução", "Resolvida em"],
+    linha: (r) => [r.title, r.apartment ? apto(r.apartment) : "", rotulo(r.origin), rotulo(r.type), r.category ?? "", rotulo(r.priority), rotulo(r.status), r.description ?? "", r.resolution ?? "", dataHora(r.resolvedAt)],
+  },
+  {
+    id: "prestadores",
+    nome: "Prestadores de serviço",
+    modelo: "serviceProvider",
+    colunas: ["Nome", "Empresa", "Telefone", "E-mail", "Serviço", "Situação", "Observações"],
+    linha: (r) => [r.name, r.companyName ?? "", r.phone ?? "", r.email ?? "", r.serviceType ?? "", rotulo(r.status), r.notes ?? ""],
+  },
+  {
+    id: "ativos",
+    nome: "Ativos e patrimônio",
+    modelo: "asset",
+    colunas: ["Nome", "Categoria", "Plaqueta", "Fabricante", "Modelo", "Número de série", "Local", "Adquirido em", "Garantia até", "Situação", "Observações"],
+    linha: (r) => [r.name, r.category ?? "", r.assetTag ?? "", r.manufacturer ?? "", r.model ?? "", r.serialNumber ?? "", r.location ?? "", data(r.acquiredAt), data(r.warrantyUntil), rotulo(r.status), r.notes ?? ""],
+  },
+  {
     id: "despesas",
     nome: "Despesas",
     modelo: "expense",
@@ -168,7 +205,7 @@ function garantirSindicoMestre(user) {
 
 export function lerPeriodo(id) {
   const periodo = PERIODOS_EXPORTACAO.find((p) => p.id === id);
-  if (!periodo) throw new ApiError("Escolha um período válido: 24 horas, 3 dias, 1 semana, 1 mês, 3 meses ou 6 meses.", 422);
+  if (!periodo) throw new ApiError("Escolha um período válido: 24 horas, 3 dias, 1 semana, 1 mês, 3 meses, 6 meses ou todo o histórico.", 422);
   return periodo;
 }
 
@@ -185,13 +222,13 @@ export function filtroPeriodo(condominiumId, desde, ate) {
   return { condominiumId, OR: [{ createdAt: janela }, { updatedAt: janela }, { deletedAt: janela }] };
 }
 
-async function consultar(db, modulo, where, { contar = false } = {}) {
+async function consultar(db, modulo, where, { contar = false, limite = MAX_LINHAS } = {}) {
   if (contar) return db[modulo.modelo].count({ where });
   return db[modulo.modelo].findMany({
     where,
     ...(modulo.incluir ? { include: modulo.incluir } : {}),
     orderBy: modulo.ordem ?? { createdAt: "desc" },
-    take: MAX_LINHAS + 1,
+    take: limite + 1,
   });
 }
 
@@ -227,8 +264,11 @@ class DataExportService {
     const desde = new Date(ate.getTime() - p.ms);
     const where = filtroPeriodo(user.condominiumId, desde, ate);
 
-    const registros = await Promise.all(escolhidos.map((m) => consultar(db, m, where)));
-    const cortado = registros.some((lista) => lista.length > MAX_LINHAS);
+    const limite = p.id === "tudo" ? MAX_LINHAS_TUDO : MAX_LINHAS;
+    const registros = await Promise.all(escolhidos.map((m) => consultar(db, m, where, { limite })));
+    const cortado = registros.some((lista) => lista.length > limite);
+    // Backup completo = todo o histórico, todos os tipos e nenhuma aba cortada.
+    const completo = p.id === "tudo" && !cortado && MODULOS_EXPORTACAO.every((m) => escolhidos.includes(m));
 
     // Contatos não têm relação com o apartamento no banco: busca os nomes à parte.
     const ctx = { aptos: new Map() };
@@ -245,7 +285,7 @@ class DataExportService {
       id: m.id,
       nome: m.nome,
       colunas: [...m.colunas, ...COLUNAS_DATAS],
-      linhas: registros[i].slice(0, MAX_LINHAS).map((r) => [...m.linha(r, ctx), ...datas(r, desde)]),
+      linhas: registros[i].slice(0, limite).map((r) => [...m.linha(r, ctx), ...datas(r, desde)]),
     }));
 
     const contagens = Object.fromEntries(abas.map((a) => [a.id, a.linhas.length]));
@@ -260,7 +300,7 @@ class DataExportService {
       module: "DATA_EXPORT",
       action: "EXPORT",
       details: `Exportação (${p.nome.toLowerCase()}): ${total} registro(s) — ${abas.map((a) => `${a.nome}: ${a.linhas.length}`).join(", ")}.`,
-      afterData: { periodo: p.id, desde, ate, contagens },
+      afterData: { periodo: p.id, desde, ate, contagens, completo },
     });
 
     return {
@@ -271,6 +311,7 @@ class DataExportService {
       geradoPor: user.name ?? "",
       total,
       cortado,
+      completo,
       abas,
     };
   }

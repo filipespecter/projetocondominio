@@ -5,6 +5,7 @@ import { notify } from "../../components/GlobalDialogs.jsx";
 import { normalizarMorador } from "../../utils/perfilMorador.js";
 import SemPermissaoMorador from "../../components/Morador/SemPermissaoMorador.jsx";
 import { rotulo } from "../../utils/rotulosPtBr.js";
+import { IconeCalendario } from "../../components/IconeCalendario.jsx";
 
 function SugestoesMorador() {
   const estadoInicial={tipo:"Reclamação",categoria:"",prioridade:"Média",titulo:"",descricao:""};
@@ -390,7 +391,7 @@ function SugestoesMorador() {
 
                     <div style={styles.meta}>
                       <span>
-                        📅 {item.data} às {item.hora}
+                        <IconeCalendario /> {item.data} às {item.hora}
                       </span>
 
                       <span>

@@ -1,25 +1,65 @@
-import { Building2, Layers3, DoorOpen, ShieldCheck, Plus, ChevronRight, Check, X, Trash2 } from "lucide-react";
+import { Building2, Layers3, DoorOpen, ShieldCheck, Plus, ChevronRight, Check, X, Trash2, Wand2, Sparkles, Undo2, PencilLine } from "lucide-react";
+import AssistenteEstrutura from "./estrutura/AssistenteEstrutura.jsx";
+import AdicaoRapida from "./estrutura/AdicaoRapida.jsx";
+import { confirmDialog, notify } from "./GlobalDialogs.jsx";
+import "./estrutura/assistenteEstrutura.css";
 import "./CondominiumStructure.css";
 import "./OperationalReview.css";
 import {useEffect,useState} from "react";
 import api from "../Services/api.js";
+import { separarNumeros, juntarAndares, gerarAndares } from "../utils/estruturaAndares.js";
+function PreencherAndares({onFill}){
+ const [cfg,setCfg]=useState({de:1,ate:4,porAndar:4,inicio:1}),[aberto,setAberto]=useState(false),[erro,setErro]=useState("");
+ const set=(k,v)=>{setCfg(c=>({...c,[k]:v}));setErro("");};
+ const exemplo=gerarAndares({...cfg,ate:cfg.de});
+ if(!aberto)return <button type="button" className="ic-structure-secondary ic-structure-fill-toggle" onClick={()=>setAberto(true)}><Wand2 size={17}/> Preencher andares automaticamente</button>;
+ return <div className="ic-structure-fill" role="group" aria-label="Preencher andares automaticamente">
+  <div className="ic-structure-fill-grid">
+   <label className="ic-structure-field">Do andar<input type="number" min="-10" max="300" value={cfg.de} onChange={e=>set("de",e.target.value)}/></label>
+   <label className="ic-structure-field">Até o andar<input type="number" min="-10" max="300" value={cfg.ate} onChange={e=>set("ate",e.target.value)}/></label>
+   <label className="ic-structure-field">Apartamentos por andar<input type="number" min="1" max="99" value={cfg.porAndar} onChange={e=>set("porAndar",e.target.value)}/></label>
+   <label className="ic-structure-field">Numeração começa em<select value={cfg.inicio} onChange={e=>set("inicio",e.target.value)}><option value={1}>01 (ex.: 101, 102…)</option><option value={0}>00 (ex.: 100, 101…)</option></select></label>
+  </div>
+  <p className="ic-structure-fill-example">{exemplo.erro?exemplo.erro:<>Exemplo do andar {cfg.de}: <b>{exemplo.floors?.[0]?.text}</b>. Depois você pode editar qualquer número.</>}</p>
+  {erro&&<p className="ic-structure-error" role="alert">{erro}</p>}
+  <div className="ic-structure-block-actions"><button type="button" className="ic-structure-primary" onClick={()=>{const r=gerarAndares(cfg);if(r.erro)return setErro(r.erro);onFill(r.floors);setAberto(false);}}><Check size={17}/> Preencher andares</button><button type="button" className="ic-structure-secondary" onClick={()=>setAberto(false)}>Cancelar</button></div>
+ </div>;
+}
 export default function CondominiumStructure({onChange,requestOpen=0}){
- const [data,setData]=useState(null),[open,setOpen]=useState(false),[blocks,setBlocks]=useState([{name:"",floors:[{floor:0,text:""}]}]),[hasBlocks,setHasBlocks]=useState(false),[preview,setPreview]=useState(false),[generate,setGenerate]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [data,setData]=useState(null),[open,setOpen]=useState(false),[blocks,setBlocks]=useState([{name:"",floors:[{floor:0,text:""}]}]),[hasBlocks,setHasBlocks]=useState(false),[preview,setPreview]=useState(false),[generate,setGenerate]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[assistente,setAssistente]=useState(false),[rapida,setRapida]=useState(false),[removeEmpty,setRemoveEmpty]=useState(false),[origem,setOrigem]=useState({mode:"MANUAL"});
+ const carregarEditor=d=>{if(d?.structure){setHasBlocks(d.structure.hasBlocks);setBlocks(d.structure.blocks.map(b=>({...b,floors:b.floors.map(f=>({...f,text:f.numbers.join(", ")}))})));}};
+ const aplicarDados=d=>{setData(d);carregarEditor(d);setPreview(false);setRemoveEmpty(false);setGenerate(false);setOrigem({mode:"MANUAL"});onChange?.(d);};
  useEffect(()=>{api.get("/v1/apartments/structure").then(r=>{setData(r.data);onChange?.(r.data);if(r.data.structure){setHasBlocks(r.data.structure.hasBlocks);setBlocks(r.data.structure.blocks.map(b=>({...b,floors:b.floors.map(f=>({...f,text:f.numbers.join(", ")}))})));}else if(r.data.existingUnits?.length){const grouped=new Map();for(const u of r.data.existingUnits){if(!grouped.has(u.block))grouped.set(u.block,new Map());const floors=grouped.get(u.block);floors.set(u.floor,[...(floors.get(u.floor)||[]),u.number]);}setHasBlocks([...grouped.keys()].some(b=>b!=="Sem bloco"));setBlocks([...grouped].map(([name,floors])=>({name,floors:[...floors].sort(([a],[b])=>a-b).map(([floor,numbers])=>({floor,text:numbers.join(", ")}))})));}}).catch(e=>setError(e.message));},[]);
- useEffect(()=>{if(requestOpen){setOpen(true);document.getElementById("ic-condominium-structure")?.scrollIntoView({behavior:"smooth",block:"start"});}},[requestOpen]);
- const payload={hasBlocks,generate,blocks:blocks.map(b=>({name:b.name,floors:b.floors.map(f=>({floor:Number(f.floor),numbers:f.text.split(/[,;\n]/).map(n=>n.trim()).filter(Boolean)}))}))};
+ useEffect(()=>{if(requestOpen){if(data&&!data.structure)setAssistente(true);else setOpen(true);document.getElementById("ic-condominium-structure")?.scrollIntoView({behavior:"smooth",block:"start"});}},[requestOpen]);
+ const payload={hasBlocks,generate,removeEmpty,mode:origem.mode,...(origem.assistant?{assistant:origem.assistant}:{}),blocks:blocks.map(b=>({name:b.name,floors:juntarAndares(b.floors.map(f=>({floor:Number(f.floor),numbers:separarNumeros(f.text)})))}))};
  const total=payload.blocks.reduce((n,b)=>n+b.floors.reduce((x,f)=>x+f.numbers.length,0),0);
  const change=(i,b)=>{setBlocks(old=>old.map((x,j)=>i===j?b:x));setPreview(false);};
- async function save(){if(busy)return;setBusy(true);setError("");try{const r=await api.put("/v1/apartments/structure",payload);setData(r.data);setPreview(false);setOpen(false);onChange?.(r.data);}catch(e){setError(e.message);}finally{setBusy(false);}}
- const floorCount=blocks.reduce((n,b)=>n+b.floors.length,0);
+ async function desfazer(){if(busy||!data?.lastChange)return;const lc=data.lastChange;if(!await confirmDialog(`Desfazer a última configuração da estrutura? ${lc.created} apartamento(s) criado(s) nela serão removidos e ${lc.removed} apartamento(s) removido(s) voltarão. Só funciona se ninguém cadastrou nada nos apartamentos novos.`,{title:"Desfazer configuração",confirmText:"Desfazer",cancelText:"Voltar"}))return;setBusy(true);setError("");try{const r=await api.post("/v1/apartments/structure/undo",{});aplicarDados(r.data);notify("Última configuração desfeita.","success");}catch(e){setError(e.message);}finally{setBusy(false);}}
+ async function save(){if(busy)return;setBusy(true);setError("");try{const r=await api.put("/v1/apartments/structure",payload);const s=r.data?.summary;aplicarDados(r.data);setOpen(false);if(s&&(s.created||s.removed||s.restored))notify(`Estrutura salva: ${s.created} criado(s)${s.restored?`, ${s.restored} reativado(s)`:""}${s.removed?`, ${s.removed} removido(s)`:""}.`,"success");}catch(e){setError(e.message);}finally{setBusy(false);}}
+ function conferir(){
+  setError("");
+  for(const b of payload.blocks){const nome=hasBlocks?(b.name?`bloco ${b.name}`:"um dos blocos"):"edifício";
+   if(b.floors.some(f=>!Number.isInteger(f.floor)))return setError(`Informe o número de todos os andares no ${nome}.`);
+   const vazio=b.floors.find(f=>!f.numbers.length);if(vazio)return setError(`O andar ${vazio.floor} do ${nome} está sem apartamentos. Preencha ou remova a linha.`);
+   const invalido=b.floors.flatMap(f=>f.numbers).find(n=>!/^[0-9A-Za-z-]{1,12}$/.test(n));if(invalido)return setError(`"${invalido}" não é um número de apartamento válido. Use só letras, números ou hífen.`);
+   const vistos=new Map();for(const f of b.floors)for(const n of f.numbers){const k=n.toLowerCase();if(vistos.has(k))return setError(`O apartamento ${n} aparece no andar ${vistos.get(k)} e no andar ${f.floor} do ${nome}. Cada número só pode existir uma vez.`);vistos.set(k,f.floor);}
+  }
+  setPreview(true);
+ }
+ const floorCount=payload.blocks.reduce((n,b)=>n+b.floors.length,0);
  return (
   <section id="ic-condominium-structure" className="ic-structure ic-structure-final">
    <header className="ic-structure-heading">
     <span className="ic-structure-brand"><Building2 size={28}/></span>
     <div><span className="ic-structure-eyebrow">GESTÃO DE UNIDADES</span><h2>Estrutura do condomínio</h2><p>Defina blocos, andares e apartamentos para acompanhar a ocupação real.</p></div>
-    <button type="button" className={open?"ic-structure-secondary":"ic-structure-primary"} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<><X size={17}/> Fechar configuração</>:<><Plus size={18}/> {data?.structure?"Editar estrutura":"Configurar estrutura"}</>}</button>
+    {(open||data?.structure)&&<button type="button" className={open?"ic-structure-secondary":"ic-structure-primary"} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<><X size={17}/> Fechar configuração</>:<><PencilLine size={18}/> {data?.structure?"Editar manualmente":"Preencher manualmente"}</>}</button>}
    </header>
    <div className="ic-structure-status"><ShieldCheck size={18}/><span>{data?.metrics.total?`${data.metrics.registered} de ${data.metrics.total} unidades cadastradas · ${data.metrics.registrationPercent.toFixed(1)}% de cadastro concluído · ${data.metrics.occupied} unidades com ocupação confirmada.`:"Seus apartamentos e moradores existentes serão preservados. A capacidade será calculada pela estrutura que você informar."}</span></div>
+   {!open&&data&&!data.structure&&<div className="ic-estrutura-entrada"><button type="button" className="is-recomendado" onClick={()=>setAssistente(true)}><em>RECOMENDADO</em><Sparkles size={24}/><strong>Montar com perguntas</strong><small>Responda se tem blocos, quantos andares e apartamentos por andar. O sistema monta tudo e mostra o desenho para você conferir.</small></button><button type="button" onClick={()=>setOpen(true)}><PencilLine size={24}/><strong>Preencher manualmente</strong><small>Digite andar por andar os números dos apartamentos.</small></button></div>}
+   {!open&&data?.structure&&<div className="ic-estrutura-acoes"><button type="button" className="ic-structure-secondary" onClick={()=>setAssistente(true)}><Sparkles size={17}/> Refazer com perguntas</button><button type="button" className="ic-structure-secondary" onClick={()=>setRapida(true)}><Plus size={17}/> Adição rápida</button></div>}
+   {!open&&data?.lastChange&&<div className="ic-estrutura-desfazer"><span>Última configuração em {new Date(data.lastChange.at).toLocaleString("pt-BR")}{data.lastChange.userName?` por ${data.lastChange.userName}`:""}: {data.lastChange.created} criado(s), {data.lastChange.removed} removido(s).</span><button type="button" className="ic-structure-secondary" disabled={busy} onClick={desfazer}><Undo2 size={16}/> Desfazer última configuração</button></div>}
+   {assistente&&data&&<AssistenteEstrutura dados={data} onFechar={()=>setAssistente(false)} onSalvo={d=>{setAssistente(false);aplicarDados(d);setOpen(false);}} onAjustarManual={({estrutura,removeEmpty:rem,assistant})=>{setAssistente(false);setHasBlocks(estrutura.hasBlocks);setBlocks(estrutura.blocks.map(b=>({name:estrutura.hasBlocks?b.name:"",floors:b.floors.map(f=>({floor:f.floor,numbers:f.numbers,text:f.numbers.join(", ")}))})));setGenerate(true);setRemoveEmpty(rem);setOrigem({mode:"ASSISTANT",assistant});setPreview(false);setOpen(true);}}/>}
+   {rapida&&data?.structure&&<AdicaoRapida dados={data} onFechar={()=>setRapida(false)} onSalvo={d=>{setRapida(false);aplicarDados(d);}}/>}
    {error&&<p className="ic-structure-error" role="alert">{error}</p>}
    {open&&<>
     <nav className="ic-structure-steps" aria-label="Etapas da estrutura"><span className={!preview?"is-current":"is-done"}><b>{preview?<Check size={15}/>:"1"}</b> Definir estrutura</span><i/><span className={preview?"is-current":""}><b>2</b> Conferir e salvar</span></nav>
@@ -29,18 +69,20 @@ export default function CondominiumStructure({onChange,requestOpen=0}){
       {blocks.map((b,i)=><fieldset className="ic-structure-block" key={i}>
        <legend><Building2 size={18}/> {hasBlocks?`Bloco ${i+1}`:"Edifício sem blocos"}</legend>
        {hasBlocks&&<label className="ic-structure-field">Nome do bloco<input value={b.name} placeholder="Ex.: A ou Torre Norte" onChange={e=>change(i,{...b,name:e.target.value})}/></label>}
+       <PreencherAndares onFill={floors=>change(i,{...b,floors})}/>
        <div className="ic-structure-floor-header"><span>Andar</span><span>Apartamentos neste andar</span><span/></div>
        {b.floors.map((f,j)=><div className="ic-structure-floor" key={j}>
         <label className="ic-structure-field"><span className="ic-structure-mobile-label">Andar</span><input aria-label={`Andar ${j+1} do bloco ${i+1}`} type="number" min="-10" max="300" value={f.floor} onChange={e=>change(i,{...b,floors:b.floors.map((x,k)=>j===k?{...x,floor:e.target.value}:x)})}/></label>
-        <label className="ic-structure-field"><span className="ic-structure-mobile-label">Apartamentos</span><input aria-label={`Apartamentos do andar ${j+1} do bloco ${i+1}`} required placeholder="Ex.: 101, 102, 103" value={f.text} onChange={e=>change(i,{...b,floors:b.floors.map((x,k)=>j===k?{...x,text:e.target.value}:x)})}/><small>Separe os números por vírgula.</small></label>
+        <label className="ic-structure-field"><span className="ic-structure-mobile-label">Apartamentos</span><input aria-label={`Apartamentos do andar ${j+1} do bloco ${i+1}`} required placeholder="Ex.: 101, 102, 103, 104" value={f.text} onChange={e=>change(i,{...b,floors:b.floors.map((x,k)=>j===k?{...x,text:e.target.value}:x)})}/><small>Todos os apartamentos deste andar, separados por vírgula.</small></label>
         <button type="button" className="ic-structure-remove" aria-label={`Remover andar ${j+1} da prévia do bloco ${i+1}`} onClick={()=>change(i,{...b,floors:b.floors.filter((_,k)=>j!==k)})}><Trash2 size={17}/><span>Remover</span></button>
        </div>)}
-       <div className="ic-structure-block-actions"><button type="button" className="ic-structure-secondary" onClick={()=>change(i,{...b,floors:[...b.floors,{floor:b.floors.length,text:""}]})}><Plus size={17}/> Adicionar andar</button>{hasBlocks&&blocks.length>1&&<button type="button" className="ic-structure-remove" onClick={()=>{setBlocks(blocks.filter((_,j)=>j!==i));setPreview(false);}}>Remover bloco da prévia</button>}</div>
+       <div className="ic-structure-block-actions"><button type="button" className="ic-structure-secondary" onClick={()=>change(i,{...b,floors:[...b.floors,{floor:b.floors.length?Math.max(...b.floors.map(f=>Number(f.floor)||0))+1:1,text:""}]})}><Plus size={17}/> Adicionar andar</button>{hasBlocks&&blocks.length>1&&<button type="button" className="ic-structure-remove" onClick={()=>{setBlocks(blocks.filter((_,j)=>j!==i));setPreview(false);}}>Remover bloco da prévia</button>}</div>
       </fieldset>)}
       {hasBlocks&&<button type="button" className="ic-structure-secondary" onClick={()=>{setBlocks([...blocks,{name:"",floors:[{floor:0,text:""}]}]);setPreview(false);}}><Plus size={17}/> Adicionar bloco</button>}
       <label className="ic-structure-choice ic-structure-generate"><input type="checkbox" checked={generate} onChange={e=>{setGenerate(e.target.checked);setPreview(false);}}/><span><strong>Gerar apartamentos ainda não cadastrados</strong><small>Opcional. Serão criados com ocupação “Não informado”, sem duplicar os existentes.</small></span></label>
+      {data?.existingUnits?.length>0&&<label className="ic-structure-choice ic-structure-generate"><input type="checkbox" checked={removeEmpty} onChange={e=>{setRemoveEmpty(e.target.checked);setPreview(false);}}/><span><strong>Remover apartamentos vazios que saírem da estrutura</strong><small>Só remove apartamentos sem moradores nem registros. Os que têm informação nunca são apagados.</small></span></label>}
      </div>
-     <aside className="ic-structure-summary" aria-label="Resumo da estrutura preenchida"><span className="ic-structure-eyebrow">RESUMO DA CONFIGURAÇÃO</span><h3>Capacidade prevista</h3><div className="ic-structure-capacity"><DoorOpen size={28}/><strong>{total}</strong><span>apartamentos</span></div><dl><div><dt><Building2 size={16}/>{hasBlocks?"Blocos":"Edifício"}</dt><dd>{blocks.length}</dd></div><div><dt><Layers3 size={16}/>Andares informados</dt><dd>{floorCount}</dd></div><div><dt>Já cadastrados</dt><dd>{data?.metrics.registered??"—"}</dd></div></dl><p><ShieldCheck size={18}/> Preencher a estrutura não marca apartamentos como ocupados.</p><button type="button" className="ic-structure-primary" onClick={()=>setPreview(true)}>Conferir prévia <ChevronRight size={18}/></button><small>Revise antes de confirmar. Nenhuma unidade existente será apagada.</small></aside>
+     <aside className="ic-structure-summary" aria-label="Resumo da estrutura preenchida"><span className="ic-structure-eyebrow">RESUMO DA CONFIGURAÇÃO</span><h3>Capacidade prevista</h3><div className="ic-structure-capacity"><DoorOpen size={28}/><strong>{total}</strong><span>apartamentos</span></div><dl><div><dt><Building2 size={16}/>{hasBlocks?"Blocos":"Edifício"}</dt><dd>{blocks.length}</dd></div><div><dt><Layers3 size={16}/>Andares informados</dt><dd>{floorCount}</dd></div><div><dt>Já cadastrados</dt><dd>{data?.metrics.registered??"—"}</dd></div></dl><p><ShieldCheck size={18}/> Preencher a estrutura não marca apartamentos como ocupados.</p><button type="button" className="ic-structure-primary" onClick={conferir}>Conferir prévia <ChevronRight size={18}/></button><small>Revise antes de confirmar. Nenhuma unidade existente será apagada.</small></aside>
     </div>
     {preview&&<section className="ic-structure-preview" aria-label="Prévia para confirmação"><div className="ic-structure-preview-title"><span><Check size={22}/></span><div><h3>Confira a estrutura antes de salvar</h3><p>{total} apartamentos previstos em {floorCount} andares informados.</p></div></div><div className="ic-structure-preview-blocks">{payload.blocks.map((b,i)=><article key={i}><strong>{hasBlocks?b.name:"Edifício sem blocos"}</strong>{b.floors.map((f,j)=><p key={j}><b>Andar {f.floor}</b><span>{f.numbers.join(", ")||"Nenhum apartamento informado"}</span></p>)}</article>)}</div><div className="ic-structure-footer"><p>{generate?"Serão criadas somente unidades ausentes, sem ocupação presumida.":"A estrutura será salva; apartamentos poderão ser cadastrados individualmente depois."}</p><button type="button" className="ic-structure-primary" disabled={busy||!total} onClick={save}><Check size={18}/>{busy?"Salvando…":"Confirmar e salvar estrutura"}</button></div></section>}
    </>}

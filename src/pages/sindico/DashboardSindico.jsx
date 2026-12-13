@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 
 import dashboardApi from "../../Services/dashboardApi.js";
 import { rotulo } from "../../utils/rotulosPtBr.js";
+import { IconeCalendario } from "../../components/IconeCalendario.jsx";
 
 function DashboardSindico() {
   const navigate = useNavigate();
@@ -119,7 +120,7 @@ function DashboardSindico() {
         ...audit.filter(a => !["AUTH", "CONFIGURATION_SECURITY", "PLATFORM_CLIENT_ACCESS", "DASHBOARD_FEED"].includes(a.module) && !/LOGIN|LOGOUT|PASSWORD|SESSION|SECURITY/.test(a.action || "")).slice(0, 5).map((a) => ({ id:a.id, operador:a.userName || a.user?.name || a.usuario, icon:"🧾", titulo:rotulo(a.action || a.acao) || "Registro de auditoria", texto:`${a.userName || a.user?.name || a.usuario || "Sistema"} • ${rotulo(a.module || a.modulo) || "Sistema"}`, tempo:a.createdAt || a.criadoEm || "", tipo:"Auditoria" })),
         ...occurrences.slice(0, 4).map((o) => ({ id:o.id, icon:"💬", titulo:o.title || o.type || "Ocorrência registrada", texto:o.description || o.descricao || "Ocorrência do condomínio", tempo:o.createdAt || "", tipo:"Ocorrência" })),
         ...payload.packages.slice(0, 4).map((e) => ({ id:e.id, apartamento:[e.apartment?.block,e.apartment?.number].filter(Boolean).join(" · "), operador:e.deliveredBy?.name || e.receivedBy?.name, icon:"📦", titulo:e.status==="DELIVERED"?"Retirada confirmada":"Encomenda registrada", texto:`Apartamento ${e.apartment?.number || e.apartmentNumber || "N/A"} • ${e.deliveredBy?.name || e.receivedBy?.name || "Operador não informado"}`, tempo:e.updatedAt || e.receivedAt || e.createdAt || "", tipo:"Encomenda" })),
-        ...payload.reservations.slice(0, 4).map((r) => ({ id:r.id, apartamento:[r.apartment?.block,r.apartment?.number].filter(Boolean).join(" · "), icon:"📅", titulo:"Reserva solicitada", texto:r.commonArea?.name || r.area || "Área comum", tempo:r.createdAt || "", tipo:"Reserva" })),
+        ...payload.reservations.slice(0, 4).map((r) => ({ id:r.id, apartamento:[r.apartment?.block,r.apartment?.number].filter(Boolean).join(" · "), icon:<IconeCalendario />, titulo:"Reserva solicitada", texto:r.commonArea?.name || r.area || "Área comum", tempo:r.createdAt || "", tipo:"Reserva" })),
         ...payload.visitors.slice(0, 4).map((v) => ({ id:v.id, apartamento:[v.apartment?.block,v.apartment?.number].filter(Boolean).join(" · "), operador:v.registeredBy?.name, icon:"👤", titulo:"Visitante registrado", texto:`${v.name || v.nome || "Visitante"} • Apartamento ${v.apartment?.number || "N/A"} • ${v.registeredBy?.name || "Operador não informado"}`, tempo:v.updatedAt || v.createdAt || v.entryAt || "", tipo:"Visitante" }))
       ];
       setAtividades(historico.filter(x=>Number.isFinite(new Date(x.tempo).getTime())).sort((a,b)=>new Date(b.tempo)-new Date(a.tempo)).slice(0, 30));

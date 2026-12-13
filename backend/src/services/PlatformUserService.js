@@ -1,3 +1,4 @@
+import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import userRepository from "../repositories/UserRepository.js";
 import Password from "../utils/Password.js";
 import AuditLogService from "./AuditLogService.js";
@@ -380,17 +381,7 @@ class PlatformUserService {
       );
     }
 
-    if (
-      !data.password ||
-      String(
-        data.password
-      ).length < 12
-    ) {
-      throw new ApiError(
-        "A senha temporária deve possuir pelo menos 12 caracteres.",
-        400
-      );
-    }
+    validatePasswordPolicy(data.password, "senha temporária");
 
     const phone = data.phone
       ? String(data.phone).replace(/\D/g, "")
@@ -956,17 +947,7 @@ class PlatformUserService {
       before
     );
 
-    if (
-      !newPassword ||
-      String(
-        newPassword
-      ).length < 12
-    ) {
-      throw new ApiError(
-        "A nova senha deve possuir pelo menos 12 caracteres.",
-        400
-      );
-    }
+    validatePasswordPolicy(newPassword, "nova senha");
 
     const passwordHash =
       await Password.hash(

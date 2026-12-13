@@ -1,38 +1,166 @@
 import { z } from "zod";
 import prisma from "../config/prisma.js";
 import { ApiError } from "../utils/ApiError.js";
-const floor = z.object({ floor:z.number().int().min(-10).max(300), numbers:z.array(z.string().trim().regex(/^[0-9A-Za-z-]{1,12}$/)).min(1).max(200) }).strict();
-const schema=z.object({hasBlocks:z.boolean(),blocks:z.array(z.object({name:z.string().trim().max(40),floors:z.array(floor).min(1).max(310)}).strict()).min(1).max(100),generate:z.boolean().default(false)}).strict();
+
+const unitNumber = z.string().trim().regex(/^[0-9A-Za-z-]{1,12}$/);
+const floor = z.object({ floor:z.number().int().min(-10).max(300), numbers:z.array(unitNumber).min(1).max(200) }).strict();
+const unitKey = z.object({ block:z.string().trim().max(40), number:unitNumber }).strict();
+const schema=z.object({
+ hasBlocks:z.boolean(),
+ blocks:z.array(z.object({name:z.string().trim().max(40),floors:z.array(floor).min(1).max(310)}).strict()).min(1).max(100),
+ generate:z.boolean().default(false),
+ // Remove (exclusão lógica) apartamentos que saíram da estrutura, somente se estiverem vazios.
+ removeEmpty:z.boolean().default(false),
+ // Adição rápida: cria somente estas unidades, mesmo que existam outras previstas e não cadastradas.
+ onlyCreate:z.array(unitKey).max(2000).optional(),
+ // Origem da alteração, apenas para auditoria e para a tela.
+ mode:z.enum(["MANUAL","ASSISTANT","QUICK_ADD"]).default("MANUAL"),
+ // Respostas do pré-cadastro guardadas para preencher o "Refazer com perguntas".
+ assistant:z.record(z.string(),z.unknown()).optional(),
+}).strict();
+
+const MODE_LABEL={MANUAL:"edição manual",ASSISTANT:"pré-cadastro com perguntas",QUICK_ADD:"adição rápida"};
+const key=(block,number)=>`${String(block).trim().toLowerCase()}|${String(number).trim().toLowerCase()}`;
+const unitLabel=(u,hasBlocks=true)=>hasBlocks&&u.block&&u.block!=="Sem bloco"?`${u.block} ${u.number}`:String(u.number);
+const listLabel=(units,hasBlocks)=>{const names=units.map(u=>unitLabel(u,hasBlocks));return names.length>8?`${names.slice(0,8).join(", ")} e mais ${names.length-8}`:names.join(", ");};
+
+/**
+ * Junta linhas repetidas do mesmo andar (ex.: andar 1 → 101 e andar 1 → 102 viram andar 1 → 101, 102)
+ * e ordena os andares. Assim o síndico pode cadastrar vários apartamentos por andar
+ * numa única linha separada por vírgula ou em várias linhas com o mesmo andar.
+ */
+export function mergeFloors(floors){
+ const byFloor=new Map();
+ for(const f of floors){const list=byFloor.get(f.floor)||[];for(const n of f.numbers)list.push(n);byFloor.set(f.floor,list);}
+ return [...byFloor].sort(([a],[b])=>a-b).map(([floor,numbers])=>({floor,numbers}));
+}
 export function validateStructure(input){
  const result=schema.safeParse(input);if(!result.success)throw new ApiError("Confira blocos, andares e numeração da estrutura.",422);
  const data=result.data,units=[],keys=new Set();if(!data.hasBlocks&&data.blocks.length!==1)throw new ApiError("Sem blocos, configure apenas um edifício.",422);
+ if(data.assistant&&JSON.stringify(data.assistant).length>20000)throw new ApiError("As respostas do pré-cadastro estão grandes demais.",422);
  const blockNames=new Set();
- for(const b of data.blocks){if(blockNames.has(b.name.toLowerCase()))throw new ApiError("Há blocos duplicados na estrutura.",422);blockNames.add(b.name.toLowerCase());if(new Set(b.floors.map(f=>f.floor)).size!==b.floors.length)throw new ApiError("Há andares duplicados no bloco.",422);if(data.hasBlocks&&!b.name)throw new ApiError("Informe o nome de cada bloco.",422);const block=data.hasBlocks?b.name:"Sem bloco";
- for(const f of b.floors)for(const number of f.numbers){const key=`${block.toLowerCase()}|${number.toLowerCase()}`;if(keys.has(key))throw new ApiError("Há unidades duplicadas na estrutura.",422);keys.add(key);units.push({block,number,floor:f.floor});}}
+ for(const b of data.blocks){if(blockNames.has(b.name.toLowerCase()))throw new ApiError("Há blocos duplicados na estrutura.",422);blockNames.add(b.name.toLowerCase());b.floors=mergeFloors(b.floors);if(data.hasBlocks&&!b.name)throw new ApiError("Informe o nome de cada bloco.",422);const block=data.hasBlocks?b.name:"Sem bloco";
+ for(const f of b.floors)for(const number of f.numbers){const k=key(block,number);if(keys.has(k))throw new ApiError(`Há unidades duplicadas na estrutura: ${unitLabel({block,number},data.hasBlocks)}.`,422);keys.add(k);units.push({block,number,floor:f.floor});}}
  if(units.length>5000)throw new ApiError("A estrutura deve conter até 5 mil unidades.",422);return {...data,units,total:units.length};
 }
 export function structureMetrics(structure, apartments){
  const total=structure?.total || null,occupied=apartments.filter(a=>a.status==="OCCUPIED").length;
  return {total,registered:apartments.length,occupied,unknown:apartments.filter(a=>a.status==="UNKNOWN").length,registrationPercent:total?apartments.length/total*100:null,occupancyPercent:total?occupied/total*100:null};
 }
+
+/**
+ * Quais apartamentos têm alguma informação e por isso nunca podem ser removidos pela estrutura:
+ * moradores, visitantes, encomendas, reservas, avisos, ocorrências, prestadores, serviços,
+ * assembleias, contatos autorizados, observações ou ocupação já informada.
+ */
+export async function apartmentsWithData(ids,db=prisma){
+ if(!ids.length)return new Set();
+ const rows=await db.apartment.findMany({where:{id:{in:ids}},select:{id:true,status:true,notes:true,_count:{select:{residents:true,visitors:true,packages:true,reservations:true,notices:true,occurrences:true,providerAccesses:true,privateServiceRequests:true,assemblyRecords:true}}}});
+ const used=new Set(rows.filter(r=>(r.status&&r.status!=="UNKNOWN")||String(r.notes??"").trim()||Object.values(r._count??{}).some(n=>n>0)).map(r=>r.id));
+ if(db.apartmentContact?.groupBy){const contacts=await db.apartmentContact.groupBy({by:["apartmentId"],where:{apartmentId:{in:ids}},_count:{_all:true}});for(const c of contacts)if(c._count?._all>0)used.add(c.apartmentId);}
+ return used;
+}
+
+function lastChangeSummary(change){
+ if(!change)return null;
+ return {at:change.at,userName:change.userName??null,mode:change.mode??"MANUAL",created:change.createdIds?.length??0,removed:change.removedIds?.length??0};
+}
+
 export async function readStructure(user,db=prisma){
  if(!user?.condominiumId||!["CONDOMINIUM_ADMIN","MANAGER"].includes(user.role))throw new ApiError("Acesso restrito à gestão.",403);
- const c=await db.condominium.findUnique({where:{id:user.condominiumId},select:{settings:true}});const apartments=await db.apartment.findMany({where:{condominiumId:user.condominiumId,deletedAt:null},select:{block:true,number:true,floor:true,status:true}});
- const structure=c?.settings?.structure || null;return {structure,existingUnits:apartments.map(({block,number,floor})=>({block,number,floor})),metrics:structureMetrics(structure,apartments)};
+ const c=await db.condominium.findUnique({where:{id:user.condominiumId},select:{settings:true}});const apartments=await db.apartment.findMany({where:{condominiumId:user.condominiumId,deletedAt:null},select:{id:true,block:true,number:true,floor:true,status:true}});
+ const used=user.role==="CONDOMINIUM_ADMIN"&&apartments.length&&db.apartment.findMany?await apartmentsWithData(apartments.map(a=>a.id).filter(Boolean),db).catch(()=>new Set()):new Set();
+ const structure=c?.settings?.structure || null;
+ return {structure,existingUnits:apartments.map(({id,block,number,floor})=>({block,number,floor,hasData:id?used.has(id):true})),metrics:structureMetrics(structure,apartments),lastChange:lastChangeSummary(c?.settings?.structureLastChange)};
 }
+
 export async function saveStructure(user,input,db=prisma){
  if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode configurar a estrutura.",403);
  const data=validateStructure(input),id=user.condominiumId;
+ let summary={created:0,restored:0,removed:0};
  await db.$transaction(async tx=>{
  await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
  const condo=await tx.condominium.findUnique({where:{id},select:{settings:true}});
- const existing=await tx.apartment.findMany({where:{condominiumId:id,deletedAt:null},select:{block:true,number:true,floor:true}});
- if(existing.some(a=>!data.units.some(u=>u.block.toLowerCase()===a.block.toLowerCase()&&u.number.toLowerCase()===a.number.toLowerCase()&&u.floor===a.floor)))throw new ApiError("A estrutura precisa incluir todas as unidades já cadastradas. Confira os blocos e números; nenhum registro foi apagado.",409);
- if(data.generate)for(const u of data.units){const found=existing.find(a=>a.block.toLowerCase()===u.block.toLowerCase()&&a.number.toLowerCase()===u.number.toLowerCase());if(!found){const previous=await tx.apartment.findFirst({where:{condominiumId:id,block:u.block,number:u.number}});if(previous)throw new ApiError("Há uma unidade arquivada com a mesma identificação. Revise antes de gerar.",409);await tx.apartment.create({data:{...u,condominiumId:id,status:"UNKNOWN"}});}}
- const structure={hasBlocks:data.hasBlocks,blocks:data.blocks,total:data.total,updatedAt:new Date().toISOString()};
- await tx.condominium.update({where:{id},data:{settings:{...(condo.settings||{}),structure}}});
- await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura conferida: ${data.total} unidades; geração ${data.generate?"solicitada":"não solicitada"}.`}});
- });return readStructure(user,db);
+ const existing=await tx.apartment.findMany({where:{condominiumId:id,deletedAt:null},select:{id:true,block:true,number:true,floor:true}});
+ const newByKey=new Map(data.units.map(u=>[key(u.block,u.number),u]));
+
+ const moved=existing.filter(a=>{const u=newByKey.get(key(a.block,a.number));return u&&a.floor!=null&&u.floor!==a.floor;});
+ if(moved.length)throw new ApiError(`A estrutura mudaria de andar apartamentos já cadastrados (${listLabel(moved,data.hasBlocks)}). Mantenha-os no andar atual; nenhum registro foi alterado.`,409);
+
+ const missing=existing.filter(a=>!newByKey.has(key(a.block,a.number)));
+ const removedIds=[];
+ if(missing.length){
+  if(!data.removeEmpty)throw new ApiError("A estrutura precisa incluir todas as unidades já cadastradas. Confira os blocos e números; nenhum registro foi apagado.",409);
+  const used=await apartmentsWithData(missing.map(a=>a.id),tx);
+  const blocked=missing.filter(a=>used.has(a.id));
+  if(blocked.length)throw new ApiError(`Os apartamentos ${listLabel(blocked,data.hasBlocks)} têm moradores ou registros e não podem sair da estrutura. Mantenha-os; nenhum registro foi apagado.`,409);
+  const now=new Date();
+  for(const a of missing){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
+ }
+
+ const createdIds=[];let restored=0;
+ if(data.generate){
+  let toCreate=data.units.filter(u=>!existing.some(a=>key(a.block,a.number)===key(u.block,u.number)));
+  if(data.onlyCreate){
+   const wanted=new Set(data.onlyCreate.map(u=>key(data.hasBlocks?u.block:"Sem bloco",u.number)));
+   const unknown=[...wanted].filter(k=>!newByKey.has(k));
+   if(unknown.length)throw new ApiError("A adição rápida tem apartamentos fora da estrutura. Revise e tente novamente.",422);
+   toCreate=toCreate.filter(u=>wanted.has(key(u.block,u.number)));
+  }
+  for(const u of toCreate){
+   const previous=await tx.apartment.findFirst({where:{condominiumId:id,block:{equals:u.block,mode:"insensitive"},number:{equals:u.number,mode:"insensitive"}},select:{id:true,deletedAt:true}});
+   if(previous){
+    // Apartamento removido antes (ex.: configurado errado e corrigido): volta, se não tiver histórico.
+    const used=await apartmentsWithData([previous.id],tx);
+    if(used.has(previous.id))throw new ApiError(`Há uma unidade arquivada com histórico e a mesma identificação (${unitLabel(u,data.hasBlocks)}). Revise antes de gerar.`,409);
+    await tx.apartment.update({where:{id:previous.id},data:{deletedAt:null,floor:u.floor,block:u.block,number:u.number,status:"UNKNOWN"}});
+    createdIds.push(previous.id);restored++;
+   }else{
+    const created=await tx.apartment.create({data:{...u,condominiumId:id,status:"UNKNOWN"},select:{id:true}});
+    createdIds.push(created.id);
+   }
+  }
+ }
+
+ const previousStructure=condo?.settings?.structure||null;
+ const assistant=data.assistant??previousStructure?.assistant??null;
+ const structure={hasBlocks:data.hasBlocks,blocks:data.blocks,total:data.total,updatedAt:new Date().toISOString(),...(assistant?{assistant}:{})};
+ const lastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:data.mode,previousStructure,createdIds,removedIds};
+ await tx.condominium.update({where:{id},data:{settings:{...(condo?.settings||{}),structure,structureLastChange:lastChange}}});
+ summary={created:createdIds.length-restored,restored,removed:removedIds.length};
+ await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva por ${MODE_LABEL[data.mode]}: ${data.total} unidades; ${createdIds.length} apartamento(s) criado(s)${restored?` (${restored} reativado(s))`:""}; ${removedIds.length} apartamento(s) vazio(s) removido(s).`}});
+ });
+ return {...(await readStructure(user,db)),summary};
+}
+
+/**
+ * Desfaz a última configuração da estrutura: volta a estrutura anterior, remove os apartamentos
+ * que ela criou (somente se continuarem vazios) e traz de volta os que ela removeu.
+ */
+export async function undoStructure(user,db=prisma){
+ if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode desfazer a configuração da estrutura.",403);
+ const id=user.condominiumId;let summary={removed:0,restored:0};
+ await db.$transaction(async tx=>{
+  await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
+  const condo=await tx.condominium.findUnique({where:{id},select:{settings:true}});
+  const change=condo?.settings?.structureLastChange;
+  if(!change)throw new ApiError("Não há configuração da estrutura para desfazer.",409);
+  const createdIds=Array.isArray(change.createdIds)?change.createdIds:[],removedIds=Array.isArray(change.removedIds)?change.removedIds:[];
+  const created=createdIds.length?await tx.apartment.findMany({where:{id:{in:createdIds},condominiumId:id,deletedAt:null},select:{id:true,block:true,number:true}}):[];
+  const used=await apartmentsWithData(created.map(a=>a.id),tx);
+  const blocked=created.filter(a=>used.has(a.id));
+  if(blocked.length)throw new ApiError(`Não é possível desfazer: os apartamentos ${listLabel(blocked,true)} já receberam moradores ou registros. Ajuste a estrutura pelo editor.`,409);
+  const now=new Date();
+  for(const a of created)await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});
+  for(const aptId of removedIds)await tx.apartment.updateMany({where:{id:aptId,condominiumId:id},data:{deletedAt:null}});
+  const settings={...(condo.settings||{})};
+  if(change.previousStructure)settings.structure=change.previousStructure;else delete settings.structure;
+  delete settings.structureLastChange;
+  await tx.condominium.update({where:{id},data:{settings}});
+  summary={removed:created.length,restored:removedIds.length};
+  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Última configuração da estrutura desfeita: ${created.length} apartamento(s) criado(s) removido(s); ${removedIds.length} apartamento(s) devolvido(s).`}});
+ });
+ return {...(await readStructure(user,db)),summary};
 }
 
 export async function validateStructureUnit(condominiumId,unit,db=prisma){

@@ -14,8 +14,9 @@ const PERIODOS_PADRAO = [
   { id: "30d", nome: "Último mês" },
   { id: "90d", nome: "Último trimestre" },
   { id: "180d", nome: "Últimos 6 meses" },
+  { id: "tudo", nome: "Todo o histórico (backup completo)" },
 ];
-const ROTULO_CURTO = { "24h": "24 horas", "3d": "3 dias", "7d": "1 semana", "30d": "1 mês", "90d": "3 meses", "180d": "6 meses" };
+const ROTULO_CURTO = { "24h": "24 horas", "3d": "3 dias", "7d": "1 semana", "30d": "1 mês", "90d": "3 meses", "180d": "6 meses", tudo: "backup completo" };
 
 const MODULOS_PADRAO = [
   { id: "apartamentos", nome: "Apartamentos" },
@@ -28,11 +29,15 @@ const MODULOS_PADRAO = [
   { id: "fornecedores", nome: "Fornecedores" },
   { id: "contratos", nome: "Contratos" },
   { id: "encomendas", nome: "Encomendas" },
+  { id: "visitantes", nome: "Visitantes" },
+  { id: "ocorrencias", nome: "Ocorrências" },
+  { id: "prestadores", nome: "Prestadores de serviço" },
+  { id: "ativos", nome: "Ativos e patrimônio" },
   { id: "despesas", nome: "Despesas" },
 ];
 
 const qtd = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
-const nomeArquivoSeguro = (texto) =>
+export const nomeArquivoSeguro = (texto) =>
   String(texto || "condominio")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -41,7 +46,7 @@ const nomeArquivoSeguro = (texto) =>
     .toLowerCase()
     .slice(0, 40);
 
-async function montarPlanilha(dados) {
+export async function montarPlanilha(dados) {
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = "InfinityCondo";
@@ -67,8 +72,8 @@ async function montarPlanilha(dados) {
   cab.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: roxo } }));
   dados.abas.forEach((a) => resumo.addRow([a.nome, a.linhas.length]));
   resumo.addRow([]);
-  resumo.addRow(["Entram os registros cadastrados, alterados ou excluídos no período. A coluna \"Movimento\" de cada aba indica qual foi."]).font = { italic: true, color: { argb: "FF6B6079" } };
-  if (dados.cortado) resumo.addRow(["Atenção: alguma aba passou de 20.000 linhas e foi cortada. Escolha um período menor."]).font = { bold: true, color: { argb: "FFB42318" } };
+  resumo.addRow([dados.periodo?.id === "tudo" ? "Backup completo: todos os registros do condomínio, ativos e excluídos. A coluna \"Movimento\" indica a situação." : "Entram os registros cadastrados, alterados ou excluídos no período. A coluna \"Movimento\" de cada aba indica qual foi."]).font = { italic: true, color: { argb: "FF6B6079" } };
+  if (dados.cortado) resumo.addRow([dados.periodo?.id === "tudo" ? "Atenção: alguma aba passou do limite de linhas e foi cortada. Fale com a Central antes de apagar os dados." : "Atenção: alguma aba passou de 20.000 linhas e foi cortada. Escolha um período menor."]).font = { bold: true, color: { argb: "FFB42318" } };
 
   for (const aba of dados.abas) {
     const ws = wb.addWorksheet(aba.nome.slice(0, 31), { views: [{ state: "frozen", ySplit: 1 }] });
@@ -88,7 +93,7 @@ async function montarPlanilha(dados) {
   return wb.xlsx.writeBuffer();
 }
 
-function baixar(buffer, nome) {
+export function baixar(buffer, nome) {
   const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const link = document.createElement("a");
   link.href = url;

@@ -6,6 +6,7 @@ import doormanApi from "../../Services/doormanApi";
 import { mascaraTelefone } from "../../utils/mascaras.js";
 import "../../styles/infinityModules.css";
 import { rotulo, traduzirDetalhesAuditoria } from "../../utils/rotulosPtBr.js";
+import { erroSenha } from "../../utils/senhaPolicy.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -95,8 +96,8 @@ function Porteiros() {
       notify("Preencha nome, usuário e turno.", "error");
       return false;
     }
-    if ((!editId || novoPorteiro.senha) && String(novoPorteiro.senha || "").length < 12) {
-      notify("A senha inicial deve possuir pelo menos 12 caracteres.", "error");
+    if ((!editId || novoPorteiro.senha) && erroSenha(novoPorteiro.senha, "senha inicial")) {
+      notify(erroSenha(novoPorteiro.senha, "senha inicial"), "error");
       return false;
     }
     return true;

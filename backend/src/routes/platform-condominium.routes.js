@@ -3,6 +3,7 @@ import prisma from "../config/prisma.js";
 import { readClientProfile, updateClientProfile } from "../services/ClientProfileService.js";
 import { Router } from "express";
 import resetClientPassword from "../services/ClientPasswordResetService.js";
+import { deleteClient } from "../services/ClientDeletionService.js";
 import { resetLimiter, requireTrustedOrigin } from "../middlewares/securityMiddleware.js";
 
 import PlatformCondominiumController from "../controllers/PlatformCondominiumController.js";
@@ -181,6 +182,17 @@ platformCondominiumRoutes.get(
     )
 );
 
+/**
+ * Exclusão de cliente pela Central (OWNER/ADMIN).
+ * Exige digitar o nome do cliente no corpo: { confirmName, reason }.
+ */
+platformCondominiumRoutes.delete("/:id", platformManagementMiddleware, requireTrustedOrigin, async (req,res,next)=>{
+  res.set("Cache-Control","no-store");
+  try{
+    const data=await deleteClient({actor:req.user,condominiumId:req.params.id,confirmName:req.body?.confirmName,reason:req.body?.reason,requestContext:{requestId:req.requestId??null,ipAddress:req.ip??null,userAgent:req.headers["user-agent"]??null}});
+    res.json({success:true,message:"Cliente excluído.",data});
+  }catch(error){next(error);}
+});
 platformCondominiumRoutes.get("/:id/profile", platformManagementMiddleware, async (req,res,next)=>{
   res.set("Cache-Control","no-store");
   try{const data=await readClientProfile({actor:req.user,condominiumId:req.params.id,administratorId:req.query.administratorId||null},{db:prisma});res.json({success:true,data});}catch(error){next(error);}

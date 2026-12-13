@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import dashboardApi from "../../Services/dashboardApi.js";
 import { normalizarMorador } from "../../utils/perfilMorador.js";
 import { notify } from "../../components/GlobalDialogs.jsx";
+import { IconeCalendario } from "../../components/IconeCalendario.jsx";
 
 function DashboardMorador() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ function DashboardMorador() {
       const novasAtividades = [];
       if (encomendas > 0) novasAtividades.push({ id: "atividade-encomendas", icone: "📦", titulo: "Encomendas pendentes", texto: `Você possui ${encomendas} encomenda(s) aguardando retirada.` });
       if (avisos > 0) novasAtividades.push({ id: "atividade-avisos", icone: "📢", titulo: "Avisos publicados", texto: `Existem ${avisos} aviso(s) recente(s) disponível(is) para leitura.` });
-      if (reservas > 0) novasAtividades.push({ id: "atividade-reservas", icone: "📅", titulo: "Reservas registradas", texto: `Você possui ${reservas} reserva(s) ativa(s) no sistema.` });
+      if (reservas > 0) novasAtividades.push({ id: "atividade-reservas", icone: <IconeCalendario />, titulo: "Reservas registradas", texto: `Você possui ${reservas} reserva(s) ativa(s) no sistema.` });
       if (listaOcorrencias.length > 0) novasAtividades.push({ id: "atividade-solicitacoes", icone: "💬", titulo: "Solicitações enviadas", texto: `Você possui ${listaOcorrencias.length} ocorrência(s) ou solicitação(ões).` });
       if (!novasAtividades.length) novasAtividades.push({ id: "atividade-boas-vindas", icone: "🏢", titulo: "Bem-vindo ao portal", texto: "Nenhuma atividade recente encontrada no momento." });
       setAtividades(novasAtividades);
@@ -141,7 +142,7 @@ function DashboardMorador() {
           }}
         >
           <span style={styles.actionIconBlue}>
-            📅
+            <IconeCalendario />
           </span>
 
           <div>
@@ -220,7 +221,7 @@ function DashboardMorador() {
 
         <div style={styles.card}>
           <div style={styles.cardIconGreen}>
-            📅
+            <IconeCalendario />
           </div>
 
           <div>

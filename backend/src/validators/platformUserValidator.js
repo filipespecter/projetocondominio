@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
+import { passwordField } from "./passwordSchema.js";
 
 function formatErrors(error) {
   return error.issues.map(
@@ -115,10 +116,7 @@ const createPlatformUserSchema =
         z.string().trim().max(2000).nullable().optional(),
 
       password:
-        z
-          .string()
-          .min(12)
-          .max(128),
+        passwordField("senha temporária"),
 
       role:
         z.enum([
@@ -215,13 +213,7 @@ const resetPasswordSchema =
   z
     .object({
       newPassword:
-        z
-          .string()
-          .min(
-            8,
-            "A nova senha deve possuir pelo menos 12 caracteres."
-          )
-          .max(128),
+        passwordField("nova senha"),
     })
     .strict();
 
