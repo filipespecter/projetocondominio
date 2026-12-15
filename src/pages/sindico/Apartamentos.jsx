@@ -3,6 +3,7 @@ import "./GestaoVisual.css";
 import "./EncomendasReferencia.css";
 import "../../components/UnitDirectory.css";
 import CondominiumStructure from "../../components/CondominiumStructure.jsx";
+import { rotulosDoTipo } from "../../utils/estruturaAndares.js";
 import api from "../../Services/api.js";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
@@ -36,6 +37,8 @@ function Apartamentos() {
 
   const [abrirEstrutura,setAbrirEstrutura] = useState(0);
   const [capacidade,setCapacidade] = useState(null);
+  const [tipoEstrutura,setTipoEstrutura] = useState(null);
+  const rot = rotulosDoTipo(tipoEstrutura);
   useEffect(()=>{api.get("/v1/apartments/structure").then(r=>setCapacidade(r.data.metrics.total)).catch(()=>{});},[]);
   const statusFront = {
     UNKNOWN:"Não informado",
@@ -103,7 +106,8 @@ function Apartamentos() {
       notes: null
     };
     try {
-      if (editId) await apartmentApi.update(editId, payload);
+      // Na edição, bloco, número e andar vêm da estrutura do condomínio e não podem ser alterados aqui.
+      if (editId) await apartmentApi.update(editId, { status: payload.status });
       else await apartmentApi.create(payload);
       await carregar();
       fecharModal();
@@ -151,7 +155,7 @@ function Apartamentos() {
   return (
     <div className="ic-pkg-reference ic-gestao-visual">
       <header className="ic-pkg-hero"><div className="ic-pkg-heading"><span className="ic-pkg-icon"><FiHome/></span><div><h1>Apartamentos</h1><p>Gerencie as unidades e a ocupação do condomínio.</p></div></div><div className="ic-pkg-actions"><button type="button" onClick={()=>setAbrirEstrutura(v=>v+1)}><FiSettings/> Configurar estrutura</button><button type="button" onClick={()=>{if(!capacidade)return notify("Configure primeiro a estrutura do condomínio.", "error");setEditId(null);setNovoAp(estadoInicialApartamento);setMostrarModal(true);}}><FiPlus/> Novo apartamento</button></div></header>
-      <CondominiumStructure requestOpen={abrirEstrutura} onChange={d=>{setCapacidade(d.metrics.total);carregar();}}/>
+      <CondominiumStructure requestOpen={abrirEstrutura} onChange={d=>{setCapacidade(d.metrics.total);setTipoEstrutura(d.structure?.assistant?.tipo??null);carregar();}}/>
       <div className="ic-gestao-metrics ic-gestao-metrics-four"><div><span className="ic-pkg-icon"><FiHome/></span><div><strong>{apartamentos.length}</strong><span>Total de unidades</span></div></div><div><span className="ic-pkg-icon"><FiCheckCircle/></span><div><strong>{totalDisponiveis}</strong><span>Disponíveis</span></div></div><div><span className="ic-pkg-icon"><FiUsers/></span><div><strong>{totalOcupados}</strong><span>Ocupadas</span></div></div><div><span className="ic-pkg-icon"><FiTool/></span><div><strong>{totalManutencao}</strong><span>Em manutenção</span></div></div></div>
       <div className="ic-gestao-searchbar">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por bloco, número, andar ou morador..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>
@@ -160,7 +164,7 @@ function Apartamentos() {
       <section className="ic-gestao-list">
         <h2 className="ic-pkg-section-title"><FiHome/> Unidades cadastradas</h2>
         <div className="ic-pkg-unit-grid">{apartamentosFiltrados.map(ap=><article key={ap.id} className="ic-pkg-unit">
-          <div className="ic-pkg-unit-head"><span className="ic-pkg-icon"><FiHome/></span><div><h3>Apartamento {ap.numero}</h3><p>{ap.bloco?`Bloco ${ap.bloco}`:"Sem bloco"} · Andar {ap.andar||"—"}</p></div><span className="ic-pkg-tag" data-tone={ap.status==="Ocupado"?"green":undefined}>{ap.status}</span></div>
+          <div className="ic-pkg-unit-head"><span className="ic-pkg-icon"><FiHome/></span><div><h3>{rot.casas?"Casa":"Apartamento"} {ap.numero}</h3><p>{ap.bloco?`${rot.bloco} ${ap.bloco}`:rot.casas?"Sem quadra":"Sem bloco"} · {rot.andar} {ap.andar||"—"}</p></div><span className="ic-pkg-tag" data-tone={ap.status==="Ocupado"?"green":undefined}>{ap.status}</span></div>
           <p className="ic-pkg-received"><FiUser/> {ap.morador||"Sem morador principal"}{ap.moradoresNomes.length>1?` · ${ap.moradoresNomes.length} vinculados`:""}</p>
           <div className="ic-pkg-row-actions"><button type="button" className="ic-pkg-primary" onClick={()=>editarApartamento(ap)}><FiEdit2/> Editar unidade</button><details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary><div><small>Moradores: {ap.moradoresNomes.join(", ")||"—"}</small><button type="button" onClick={()=>excluirApartamento(ap.id)}>Excluir</button></div></details></div>
         </article>)}</div>
@@ -179,8 +183,8 @@ function Apartamentos() {
 
                 <h2 style={styles.modalTitle}>
                   {editId !== null
-                    ? "Editar apartamento"
-                    : "Cadastrar apartamento"}
+                    ? `Editar ${rot.unidade}`
+                    : `Cadastrar ${rot.unidade}`}
                 </h2>
 
                 <p style={styles.modalSubtitle}>
@@ -198,15 +202,24 @@ function Apartamentos() {
             </div>
 
             <div style={styles.formPanel} className="ic-apartment-form">
+              {editId !== null && (
+                <small style={styles.lockedHint}>
+                  {rot.casas?"Quadra, número e rua":"Bloco, número e andar"} são definidos pela estrutura do condomínio. Para mudar, use “Configurar estrutura”.
+                </small>
+              )}
+
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Bloco
+                  {rot.bloco}
                 </label>
 
                 <input
                   maxLength="3"
                   placeholder="Ex: A"
                   value={novoAp.bloco}
+                  readOnly={editId !== null}
+                  disabled={editId !== null}
+                  title={editId !== null ? "Definido pela estrutura do condomínio" : undefined}
                   onChange={(e) =>
                     setNovoAp({
                       ...novoAp,
@@ -219,13 +232,16 @@ function Apartamentos() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Número
+                  {rot.numero}
                 </label>
 
                 <input
                   inputMode="numeric"
                   placeholder="Ex: 101"
                   value={novoAp.numero}
+                  readOnly={editId !== null}
+                  disabled={editId !== null}
+                  title={editId !== null ? "Definido pela estrutura do condomínio" : undefined}
                   onChange={(e) =>
                     setNovoAp({
                       ...novoAp,
@@ -238,13 +254,16 @@ function Apartamentos() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Andar
+                  {rot.andar}
                 </label>
 
                 <input
                   inputMode="numeric"
                   placeholder="Ex: 1"
                   value={novoAp.andar}
+                  readOnly={editId !== null}
+                  disabled={editId !== null}
+                  title={editId !== null ? "Definido pela estrutura do condomínio" : undefined}
                   onChange={(e) =>
                     setNovoAp({
                       ...novoAp,
@@ -286,7 +305,7 @@ function Apartamentos() {
                 style={styles.saveButton}
                 onClick={salvarApartamento}
               >
-                Salvar apartamento
+                {`Salvar ${rot.unidade}`}
               </button>
 
               <button
@@ -304,6 +323,14 @@ function Apartamentos() {
 }
 
 const styles = {
+  lockedHint: {
+    gridColumn: "1 / -1",
+    color: "#6b5b86",
+    fontSize: "12px",
+    fontWeight: "700",
+    lineHeight: "1.4"
+  },
+
   container: {
     width: "100%",
     fontFamily: "Arial",

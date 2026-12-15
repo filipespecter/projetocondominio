@@ -54,19 +54,12 @@ test("pré-cadastro cria todos os apartamentos e guarda as respostas", async () 
   assert.match(st.audits[0].details, /pré-cadastro com perguntas/);
 });
 
-test("refazer remove apartamento vazio só com removeEmpty", async () => {
-  const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1 }]);
-  await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }]), db), (e) => e.statusCode === 409 && /todas as unidades/.test(e.message));
-  assert.deepEqual(ativos(st), ["101", "102"]);
-  const r = await saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db);
-  assert.deepEqual(ativos(st), ["101"]);
-  assert.equal(r.summary.removed, 1);
-});
-
-test("apartamento com morador, contato, observação ou ocupação nunca é removido", async () => {
-  for (const extra of [{ counts: { residents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
+test("estrutura nunca remove apartamento já cadastrado, nem vazio e nem com removeEmpty", async () => {
+  for (const extra of [{}, { counts: { residents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
     const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, ...extra }]);
-    await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db), (e) => e.statusCode === 409 && /A 102/.test(e.message), JSON.stringify(extra));
+    for (const opc of [{}, { removeEmpty: true }]) {
+      await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], opc), db), (e) => e.statusCode === 409 && /manter todas as unidades/.test(e.message) && /A 102/.test(e.message), JSON.stringify(extra));
+    }
     assert.deepEqual(ativos(st), ["101", "102"]);
   }
 });
@@ -95,13 +88,13 @@ test("adição rápida cria só o que foi pedido", async () => {
 test("desfazer volta a estrutura anterior e remove o que foi criado", async () => {
   const anterior = { hasBlocks: true, blocks: [{ name: "A", floors: [{ floor: 1, numbers: ["101", "102"] }] }], total: 2 };
   const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1 }], { structure: anterior });
-  await saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }, { floor: 2, numbers: ["201", "202"] }], { removeEmpty: true }), db);
-  assert.deepEqual(ativos(st), ["101", "201", "202"]);
+  await saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101", "102"] }, { floor: 2, numbers: ["201", "202"] }]), db);
+  assert.deepEqual(ativos(st), ["101", "102", "201", "202"]);
   const r = await undoStructure(sindico, db);
   assert.deepEqual(ativos(st), ["101", "102"]);
   assert.deepEqual(st.settings.structure, anterior);
   assert.equal(r.lastChange, null);
-  assert.deepEqual(r.summary, { removed: 2, restored: 1 });
+  assert.deepEqual(r.summary, { removed: 2, restored: 0 });
   await assert.rejects(undoStructure(sindico, db), (e) => e.statusCode === 409);
 });
 

@@ -828,13 +828,6 @@ function PlatformFinance() {
               style={styles.input}
               inputMode="decimal"
             />
-            {activeSubscription?.plan?.monthlyPriceInCents != null && (() => {
-              const official = activeSubscription.plan.monthlyPriceInCents;
-              const final = Math.round(Number(String(amount).replace(",", ".")) * 100);
-              return Number.isFinite(final) && final > 0 ? (
-                <small>Plano: {money(official)}{final < official && ` − desconto de ${money(official - final)}`} · Total: {money(final)}</small>
-              ) : null;
-            })()}
           </label>
 
           <label style={styles.field}>
@@ -869,6 +862,14 @@ function PlatformFinance() {
             </PlatformButton>
           </div>
         </div>
+
+        {activeSubscription?.plan?.monthlyPriceInCents != null && (() => {
+          const official = activeSubscription.plan.monthlyPriceInCents;
+          const final = Math.round(Number(String(amount).replace(",", ".")) * 100);
+          return Number.isFinite(final) && final > 0 ? (
+            <small style={styles.amountSummary}>Plano: {money(official)}{final < official && ` − desconto de ${money(official - final)}`} · Total: {money(final)}</small>
+          ) : null;
+        })()}
 
         {(
           <p style={styles.warning}>
@@ -1285,6 +1286,13 @@ const styles = {
   fieldAction: {
     display: "flex",
     alignItems: "flex-end",
+  },
+
+  amountSummary: {
+    display: "block",
+    marginTop: "8px",
+    color: "#55475f",
+    fontSize: "12px",
   },
 
   warning: {

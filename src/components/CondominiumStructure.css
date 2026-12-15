@@ -75,3 +75,4 @@
 #ic-condominium-structure .ic-structure-floor-header,#ic-condominium-structure .ic-structure-floor{grid-template-columns:80px minmax(0,1fr) 118px}
 #ic-condominium-structure .ic-structure-floor>.ic-structure-remove{white-space:nowrap;min-height:44px}
 @media(max-width:600px){#ic-condominium-structure .ic-structure-floor-header,#ic-condominium-structure .ic-structure-floor{grid-template-columns:68px minmax(0,1fr)}}
+.ic-structure-keep-note{display:flex;gap:8px;align-items:center;margin:4px 0 0;padding:10px 12px;border-radius:12px;background:#f5f0ff;color:#4c1d95;font-size:13px;font-weight:650}

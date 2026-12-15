@@ -7,7 +7,8 @@ const invalid = () => new ApiError("Código inválido, expirado ou com tentativa
 const digest = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 function portal(data) {
   if (data?.portalType === "platform") throw new ApiError("A recuperação por e-mail não está disponível para a Central. Solicite a redefinição ao proprietário da plataforma.", 403);
-  if (!["sindico", "porteiro", "morador"].includes(data?.portalType)) throw new ApiError("Perfil de acesso inválido.", 400);
+  if (data?.portalType === "porteiro") throw new ApiError("A recuperação por e-mail não está disponível para porteiros. Peça ao síndico para redefinir sua senha.", 403);
+  if (!["sindico", "morador"].includes(data?.portalType)) throw new ApiError("Perfil de acesso inválido.", 400);
 }
 function audit(user, action, context) {
   return { condominiumId:user.condominiumId, userId:user.id, userName:user.name, userRole:user.role,

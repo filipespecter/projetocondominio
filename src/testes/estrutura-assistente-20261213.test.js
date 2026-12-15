@@ -33,9 +33,11 @@ test("blocos: letras, números, nomes livres, letra no número e padrão por blo
 
 test("casas com e sem quadras", () => {
   const c = montarEstruturaDasRespostas(R({ tipo: "CASAS", padrao: { casas: 3 } }));
-  assert.deepEqual(c.blocks[0].floors, [{ floor: 0, numbers: ["1", "2", "3"] }]);
+  assert.deepEqual(c.blocks[0].floors, [{ floor: 1, numbers: ["1", "2", "3"] }]);
   const q = montarEstruturaDasRespostas(R({ tipo: "CASAS", quadras: true, blocos: { quantidade: 2, nomeacao: "LETRAS" }, padrao: { casas: 2, letraNoNumero: true } }));
-  assert.deepEqual(nums(q), ["A:A1@0", "A:A2@0", "B:B1@0", "B:B2@0"]);
+  assert.deepEqual(nums(q), ["A:A1@1", "A:A2@1", "B:B1@1", "B:B2@1"]);
+  const ruas = montarEstruturaDasRespostas(R({ tipo: "CASAS", quadras: true, blocos: { quantidade: 1 }, padrao: { ruas: 2, casas: 2 } }));
+  assert.deepEqual(nums(ruas), ["A:1@1", "A:2@1", "A:3@2", "A:4@2"]);
 });
 
 test("respostas inválidas mostram erro claro", () => {

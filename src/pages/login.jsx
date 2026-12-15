@@ -96,6 +96,7 @@ function Login() {
   const [recuperacaoConfirmacao, setRecuperacaoConfirmacao] = useState("");
   const [recuperacaoMensagem, setRecuperacaoMensagem] = useState("");
   const [recuperacaoCarregando, setRecuperacaoCarregando] = useState(false);
+  const [avisoSenhaPorteiro, setAvisoSenhaPorteiro] = useState(false);
 
   const [trocaObrigatoria, setTrocaObrigatoria] = useState(false);
   const [novaSenha, setNovaSenha] = useState("");
@@ -742,6 +743,8 @@ function Login() {
    */
   function abrirRecuperacaoSenha() {
     if (tipo === "platform") return;
+    // Porteiro não recupera a senha sozinho: quem redefine é o síndico.
+    if (tipo === "porteiro") { setAvisoSenhaPorteiro(true); return; }
     setRecuperarSenha(true); setErro(""); setRecuperacaoEtapa(1); setRecuperacaoMensagem("");
     setRecuperacaoEmail(""); setRecuperacaoCodigo(""); setRecuperacaoNovaSenha(""); setRecuperacaoConfirmacao("");
   }
@@ -971,6 +974,12 @@ function Login() {
             <FaKey />
             Esqueci minha senha
           </button>
+          )}
+
+          {tipo === "porteiro" && avisoSenhaPorteiro && (
+            <div style={styles.infoBox} role="status">
+              A senha do porteiro é redefinida pelo síndico. Peça a ele para criar uma nova senha em <b>Porteiros › Editar</b>.
+            </div>
           )}
 
           {erro && (
@@ -1547,6 +1556,20 @@ const styles = {
     margin:
       "-3px 0 15px",
     padding: 0,
+  },
+
+  infoBox: {
+    width: "100%",
+    background: "#f5f0ff",
+    color: "#4c1d95",
+    padding: "12px 13px",
+    borderRadius: "14px",
+    marginBottom: "16px",
+    fontWeight: "700",
+    fontSize: "13px",
+    lineHeight: "1.45",
+    boxSizing: "border-box",
+    border: "1px solid var(--ic-primary-border-soft)",
   },
 
   errorBox: {
