@@ -9,7 +9,7 @@ const schema=z.object({
  hasBlocks:z.boolean(),
  blocks:z.array(z.object({name:z.string().trim().max(40),floors:z.array(floor).min(1).max(310)}).strict()).min(1).max(100),
  generate:z.boolean().default(false),
- // Remove (exclusão lógica) apartamentos que saíram da estrutura, somente se estiverem vazios.
+ // Mantido por compatibilidade: a estrutura não remove mais apartamentos já cadastrados.
  removeEmpty:z.boolean().default(false),
  // Adição rápida: cria somente estas unidades, mesmo que existam outras previstas e não cadastradas.
  onlyCreate:z.array(unitKey).max(2000).optional(),
@@ -87,16 +87,11 @@ export async function saveStructure(user,input,db=prisma){
  const moved=existing.filter(a=>{const u=newByKey.get(key(a.block,a.number));return u&&a.floor!=null&&u.floor!==a.floor;});
  if(moved.length)throw new ApiError(`A estrutura mudaria de andar apartamentos já cadastrados (${listLabel(moved,data.hasBlocks)}). Mantenha-os no andar atual; nenhum registro foi alterado.`,409);
 
+ // A estrutura nunca remove nem altera apartamentos já cadastrados (mesmo vazios).
+ // Excluir um apartamento vazio é feito pela lista de Apartamentos.
  const missing=existing.filter(a=>!newByKey.has(key(a.block,a.number)));
  const removedIds=[];
- if(missing.length){
-  if(!data.removeEmpty)throw new ApiError("A estrutura precisa incluir todas as unidades já cadastradas. Confira os blocos e números; nenhum registro foi apagado.",409);
-  const used=await apartmentsWithData(missing.map(a=>a.id),tx);
-  const blocked=missing.filter(a=>used.has(a.id));
-  if(blocked.length)throw new ApiError(`Os apartamentos ${listLabel(blocked,data.hasBlocks)} têm moradores ou registros e não podem sair da estrutura. Mantenha-os; nenhum registro foi apagado.`,409);
-  const now=new Date();
-  for(const a of missing){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
- }
+ if(missing.length)throw new ApiError(`A estrutura precisa manter todas as unidades já cadastradas (${listLabel(missing,data.hasBlocks)}). Para excluir uma unidade vazia, use a lista de Apartamentos. Nenhum registro foi alterado.`,409);
 
  const createdIds=[];let restored=0;
  if(data.generate){

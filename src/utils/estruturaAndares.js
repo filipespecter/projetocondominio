@@ -38,7 +38,7 @@ export function respostasPadrao() {
     blocos: { quantidade: 2, nomeacao: "LETRAS", nomes: ["A", "B"] },
     quadras: false,
     mesmoPadrao: true,
-    padrao: { andares: 4, terreo: false, aptosPorAndar: 4, inicio: 1, letraNoNumero: false, casas: 20 },
+    padrao: { andares: 4, terreo: false, aptosPorAndar: 4, inicio: 1, letraNoNumero: false, casas: 20, ruas: 1 },
     porBloco: {},
   };
 }
@@ -66,20 +66,19 @@ function andaresDoPadrao(p, prefixo) {
   if (!Number.isInteger(aptos) || aptos < 1 || aptos > 99) return { erro: "Informe de 1 a 99 apartamentos por andar." };
   if (![0, 1].includes(inicio) || inicio + aptos - 1 > 99) return { erro: "Com essa quantidade por andar a numeração passaria de 99. Diminua a quantidade ou comece em 00." };
   const floors = [];
-  if (p.terreo) {
-    const primeiro = Math.max(inicio, 1);
-    if (primeiro + aptos - 1 > 99) return { erro: "O térreo teria números acima de 99." };
-    floors.push({ floor: 0, numbers: Array.from({ length: aptos }, (_, k) => `${prefixo}${pad2(primeiro + k)}`) });
-  }
+  // O térreo segue a mesma regra dos outros andares (começando em 00 → 00, 01…; em 01 → 01, 02…).
+  if (p.terreo) floors.push({ floor: 0, numbers: Array.from({ length: aptos }, (_, k) => `${prefixo}${pad2(inicio + k)}`) });
   for (let f = 1; f <= andares; f++) floors.push({ floor: f, numbers: Array.from({ length: aptos }, (_, k) => `${prefixo}${f}${pad2(inicio + k)}`) });
   return { floors };
 }
 
+/** Casas: cada quadra tem N ruas (guardadas no campo "andar") com M casas em cada rua. */
 function casasDoPadrao(p, prefixo) {
-  const casas = inteiro(p.casas), inicio = inteiro(p.inicio);
-  if (!Number.isInteger(casas) || casas < 1 || casas > 2000) return { erro: "Informe de 1 a 2000 casas." };
+  const casas = inteiro(p.casas), inicio = inteiro(p.inicio), ruas = inteiro(p.ruas ?? 1);
+  if (!Number.isInteger(ruas) || ruas < 1 || ruas > 300) return { erro: "Informe de 1 a 300 ruas." };
+  if (!Number.isInteger(casas) || casas < 1 || casas > 2000) return { erro: "Informe de 1 a 2000 casas por rua." };
   if (![0, 1].includes(inicio)) return { erro: "A numeração das casas começa em 0 ou 1." };
-  return { floors: [{ floor: 0, numbers: Array.from({ length: casas }, (_, k) => `${prefixo}${inicio + k}`) }] };
+  return { floors: Array.from({ length: ruas }, (_, r) => ({ floor: r + 1, numbers: Array.from({ length: casas }, (_, k) => `${prefixo}${inicio + r * casas + k}`) })) };
 }
 
 /**
@@ -141,7 +140,7 @@ function tirar(estrutura, bloco, numero) {
 export function reconciliarComExistentes(estrutura, existentes = [], { manterVazios = false } = {}) {
   if (!estrutura.hasBlocks) {
     const blocos = [...new Set(existentes.filter((e) => e.block && e.block !== SEM_BLOCO).map((e) => e.block))];
-    if (blocos.length) return { erro: `Já existem apartamentos cadastrados nos blocos ${blocos.slice(0, 6).join(", ")}. Escolha "Vários prédios ou blocos" e use os mesmos nomes.` };
+    if (blocos.length) return { erro: `Já existem unidades cadastradas nos blocos ${blocos.slice(0, 6).join(", ")}. Escolha "Vários prédios ou blocos" (ou, em casas, responda "Sim" para quadras) e use os mesmos nomes.` };
   }
   const nova = copiar(estrutura);
   const mapaNova = new Map(unidadesDaEstrutura(nova).map((u) => [chaveUnidade(u.block, u.number), u]));
@@ -233,4 +232,130 @@ export function adicionarUnidades(estrutura, unidades) {
   for (const u of unidades) colocar(nova, { block: nova.hasBlocks ? u.block : SEM_BLOCO, number: String(u.number).trim(), floor: inteiro(u.floor) });
   if (unidadesDaEstrutura(nova).length > 5000) return { erro: "A estrutura passaria de 5 mil unidades." };
   return { estrutura: nova, adicionadas: unidades.map((u) => ({ block: nova.hasBlocks ? u.block : SEM_BLOCO, number: String(u.number).trim(), floor: inteiro(u.floor) })) };
+}
+
+/* =====================================================================
+ * NUMERAÇÃO INFORMADA PELO SÍNDICO
+ * O pré-cadastro monta blocos, andares e quantidade de unidades. Os números ficam em branco
+ * para o síndico preencher (nem sempre seguem uma sequência). Unidades já cadastradas
+ * aparecem travadas no andar em que estão e nunca são removidas ou alteradas.
+ * ===================================================================== */
+
+/** Textos que mudam quando o condomínio é de casas: Quadra/Rua/Casa em vez de Bloco/Andar/Apartamento. */
+export function rotulosDoTipo(tipo) {
+  const casas = tipo === "CASAS";
+  return {
+    casas,
+    bloco: casas ? "Quadra" : "Bloco",
+    andar: casas ? "Rua" : "Andar",
+    unidade: casas ? "casa" : "apartamento",
+    unidades: casas ? "casas" : "apartamentos",
+    numero: casas ? "Casa" : "Número",
+    o: casas ? "a" : "o", // artigo/terminação: "criado(a)s", "na quadra"/"no bloco"
+    noBloco: casas ? "na mesma quadra" : "no mesmo bloco",
+    nomeAndar: (f) => (casas ? `Rua ${f}` : f === 0 ? "Térreo" : f < 0 ? `Subsolo ${Math.abs(f)}` : `${f}º andar`),
+  };
+}
+
+const ordenarNumeros = (a, b) => String(a.number).localeCompare(String(b.number), "pt-BR", { numeric: true });
+
+/**
+ * Monta a grade de numeração a partir da forma gerada pelas respostas.
+ * Cada andar tem `vagas`; as já cadastradas vêm preenchidas e travadas.
+ * `fora` = unidades já cadastradas que não cabem no novo padrão (continuam cadastradas).
+ */
+export function montarNumeracao(forma, existentes = []) {
+  if (!forma.hasBlocks) {
+    const blocos = [...new Set(existentes.filter((e) => e.block && e.block !== SEM_BLOCO).map((e) => e.block))];
+    if (blocos.length) return { erro: `Já existem unidades cadastradas nos blocos ${blocos.slice(0, 6).join(", ")}. Escolha "Vários prédios ou blocos" (ou, em casas, responda "Sim" para quadras) e use os mesmos nomes.` };
+  }
+  const usados = new Set();
+  const blocks = forma.blocks.map((b) => {
+    const bloco = forma.hasBlocks ? b.name : SEM_BLOCO;
+    const doBloco = existentes.filter((e) => (forma.hasBlocks ? String(e.block).toLowerCase() === bloco.toLowerCase() : true));
+    return {
+      name: b.name,
+      floors: b.floors.map((f) => {
+        const noAndar = doBloco.filter((e) => e.floor != null && Number(e.floor) === f.floor).sort(ordenarNumeros).slice(0, f.numbers.length);
+        noAndar.forEach((e) => usados.add(chaveUnidade(bloco, e.number)));
+        return {
+          floor: f.floor,
+          vagas: f.numbers.map((sugestao, i) => (noAndar[i] ? { valor: noAndar[i].number, fixo: true, temDados: Boolean(noAndar[i].hasData), sugestao } : { valor: "", fixo: false, sugestao })),
+        };
+      }),
+    };
+  });
+  const fora = existentes.filter((e) => !usados.has(chaveUnidade(forma.hasBlocks ? e.block : SEM_BLOCO, e.number)));
+  return { hasBlocks: forma.hasBlocks, blocks, fora };
+}
+
+/** Quantas vagas ainda estão sem número. */
+export const vagasEmBranco = (grade) => grade.blocks.reduce((s, b) => s + b.floors.reduce((x, f) => x + f.vagas.filter((v) => !String(v.valor).trim()).length, 0), 0);
+
+/** Preenche só as vagas em branco com a numeração sugerida, sem repetir número já usado no bloco. */
+export function sugerirNumeracao(grade) {
+  const fora = grade.fora ?? [];
+  return {
+    ...grade,
+    blocks: grade.blocks.map((b) => {
+      const bloco = grade.hasBlocks ? b.name : SEM_BLOCO;
+      const usados = new Set([
+        ...b.floors.flatMap((f) => f.vagas.map((v) => String(v.valor).trim().toLowerCase()).filter(Boolean)),
+        ...fora.filter((e) => chaveUnidade(grade.hasBlocks ? e.block : SEM_BLOCO, "") === chaveUnidade(bloco, "")).map((e) => String(e.number).toLowerCase()),
+      ]);
+      return {
+        ...b,
+        floors: b.floors.map((f) => ({
+          ...f,
+          vagas: f.vagas.map((v) => {
+            if (String(v.valor).trim() || usados.has(String(v.sugestao).toLowerCase())) return v;
+            usados.add(String(v.sugestao).toLowerCase());
+            return { ...v, valor: v.sugestao };
+          }),
+        })),
+      };
+    }),
+  };
+}
+
+export function alterarVaga(grade, bi, fi, vi, valor) {
+  return { ...grade, blocks: grade.blocks.map((b, i) => (i !== bi ? b : { ...b, floors: b.floors.map((f, j) => (j !== fi ? f : { ...f, vagas: f.vagas.map((v, k) => (k !== vi || v.fixo ? v : { ...v, valor })) })) })) };
+}
+
+/**
+ * Confere a numeração (todas preenchidas, formato válido, sem repetir no mesmo bloco/quadra)
+ * e devolve a estrutura final, já com as unidades de fora do padrão mantidas no andar atual.
+ */
+export function validarNumeracao(grade, tipo) {
+  const t = rotulosDoTipo(tipo);
+  const nova = { hasBlocks: grade.hasBlocks, blocks: [] };
+  for (const b of grade.blocks) {
+    const bloco = grade.hasBlocks ? b.name : SEM_BLOCO;
+    const onde = (f) => `${grade.hasBlocks ? `${t.bloco} ${b.name}, ` : ""}${t.nomeAndar(f.floor)}`;
+    const vistos = new Map();
+    for (const e of (grade.fora ?? []).filter((x) => chaveUnidade(grade.hasBlocks ? x.block : SEM_BLOCO, "") === chaveUnidade(bloco, ""))) vistos.set(String(e.number).toLowerCase(), e.floor != null ? t.nomeAndar(Number(e.floor)) : "cadastro atual");
+    const floors = [];
+    for (const f of b.floors) {
+      const faltam = f.vagas.filter((v) => !String(v.valor).trim()).length;
+      if (faltam) return { erro: `${onde(f)}: falta${faltam > 1 ? "m" : ""} ${faltam} número${faltam > 1 ? "s" : ""}.` };
+      const numbers = [];
+      for (const v of f.vagas) {
+        const n = String(v.valor).trim();
+        if (!NUMERO_VALIDO.test(n)) return { erro: `${onde(f)}: "${n}" não é válido. Use só letras, números ou hífen (até 12 caracteres).` };
+        const k = n.toLowerCase();
+        if (vistos.has(k)) return { erro: `${onde(f)}: o número ${n} já foi usado ${grade.hasBlocks ? `n${tipo === "CASAS" ? "a quadra" : "o bloco"} ${b.name}` : "no condomínio"} (${vistos.get(k)}). Repita números só em ${t.casas ? "quadras" : "blocos"} diferentes.` };
+        vistos.set(k, t.nomeAndar(f.floor));
+        numbers.push(n);
+      }
+      floors.push({ floor: f.floor, numbers });
+    }
+    nova.blocks.push({ name: grade.hasBlocks ? b.name : "", floors });
+  }
+  for (const e of grade.fora ?? []) colocar(nova, { block: grade.hasBlocks ? e.block : SEM_BLOCO, number: e.number, floor: e.floor ?? 0 });
+  if (!nova.hasBlocks && nova.blocks.length > 1) {
+    const unico = { name: "", floors: [] };
+    for (const b of nova.blocks) for (const f of b.floors) for (const n of f.numbers) colocar({ hasBlocks: false, blocks: [unico] }, { block: SEM_BLOCO, number: n, floor: f.floor });
+    nova.blocks = [unico];
+  }
+  return { estrutura: nova };
 }
