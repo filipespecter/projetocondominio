@@ -7,6 +7,7 @@ import { mascaraTelefone } from "../../utils/mascaras.js";
 import "../../styles/infinityModules.css";
 import { rotulo, traduzirDetalhesAuditoria } from "../../utils/rotulosPtBr.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
+import SenhaInput from "../../components/SenhaInput.jsx";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -407,8 +408,7 @@ function Porteiros() {
                     Senha
                   </label>
 
-                  <input
-                    type="password"
+                  <SenhaInput
                     minLength="4"
                     placeholder="Senha de acesso"
                     value={novoPorteiro.senha}

@@ -13,6 +13,7 @@ import { applyCondominiumTheme } from "../../utils/condominiumTheme.js";
 import { mascaraCNPJ, mascaraTelefone } from "../../utils/mascaras.js";
 import { rotulo } from "../../utils/rotulosPtBr.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
+import SenhaInput from "../../components/SenhaInput.jsx";
 
 function Configuracoes() {
   const [abaAtiva, setAbaAtiva] = useState("dados");
@@ -393,8 +394,7 @@ function Configuracoes() {
               </Campo>
 
               <Campo label="Senha">
-                <input
-                  type="password"
+                <SenhaInput
                   autoComplete="new-password"
                   value={novoUsuario.senha}
                   onChange={(e) =>
@@ -458,8 +458,7 @@ function Configuracoes() {
             </Campo>
 
             <Campo label="Nova senha">
-              <input
-                type="password"
+              <SenhaInput
                 value={credenciaisMestre.senha}
                 onChange={(e) =>
                   setCredenciaisMestre({
@@ -473,8 +472,7 @@ function Configuracoes() {
             </Campo>
 
             <Campo label="Confirmar senha">
-              <input
-                type="password"
+              <SenhaInput
                 value={credenciaisMestre.confirmarSenha}
                 onChange={(e) =>
                   setCredenciaisMestre({
