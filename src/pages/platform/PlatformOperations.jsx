@@ -67,13 +67,11 @@ function PlatformOperations() {
       const [
         jobData,
         backupData,
-        dbData,
       ] = await Promise.all([
         platformApi.operations
           .jobs(),
         platformApi.operations
           .backups(),
-        platformApi.operations.databaseStatistics().catch(() => null),
       ]);
 
       setScheduler(
@@ -101,7 +99,9 @@ function PlatformOperations() {
         backupData?.statistics ??
         null
       );
-      setDatabaseStats(dbData);
+      setDatabaseStats(jobData?.canReadHomologationStats === true
+        ? await platformApi.operations.databaseStatistics().catch(() => null)
+        : null);
     } catch (err) {
       setError(
         err?.message ??
