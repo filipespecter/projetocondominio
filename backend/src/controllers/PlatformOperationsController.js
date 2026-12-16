@@ -18,6 +18,8 @@ class PlatformOperationsController {
           "Jobs carregados com sucesso.",
 
         data: {
+          canReadHomologationStats: process.env.NODE_ENV !== "production"
+            && req.user?.role === "PLATFORM_OWNER" && !req.user?.condominiumId,
           scheduler:
             SchedulerService
               .status(),

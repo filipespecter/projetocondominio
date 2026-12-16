@@ -12,7 +12,7 @@ import {
   FaKey,
 } from "react-icons/fa";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import logoStarSimbolo from "../assets/images/logo-star-infinity-simbolo.png";
 import { completeFirstAccess } from "../utils/completeFirstAccess.js";
 import SenhaInput from "../components/SenhaInput.jsx";
@@ -102,6 +102,9 @@ function Login() {
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmacaoNovaSenha, setConfirmacaoNovaSenha] = useState("");
   const [trocandoSenha, setTrocandoSenha] = useState(false);
+  // Evita duas requisições de login ao mesmo tempo (Enter + clique). Fica junto dos outros hooks,
+  // antes do retorno antecipado de rota inválida, para manter a ordem dos hooks do React.
+  const loginEmCurso = useRef(false);
 
   /**
    * =====================================================
@@ -489,7 +492,7 @@ function Login() {
    * =====================================================
    */
   async function fazerLogin() {
-    if (carregando || remainingSeconds > 0) {
+    if (loginEmCurso.current || carregando || remainingSeconds > 0) {
       return;
     }
 
@@ -515,6 +518,7 @@ function Login() {
       return;
     }
 
+    loginEmCurso.current = true;
     setCarregando(true);
 
     try {
@@ -685,6 +689,7 @@ function Login() {
         "Não foi possível realizar o login"
       );
     } finally {
+      loginEmCurso.current = false;
       setCarregando(false);
     }
   }
