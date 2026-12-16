@@ -24,6 +24,7 @@ import auditRoutes from "./audit.routes.js";
 import dashboardRoutes from "./dashboard.routes.js";
 import analyticsRoutes from "./analytics.routes.js";
 import configurationRoutes from "./configuration.routes.js";
+import usernameRoutes from "./username.routes.js";
 import expenseRoutes from "./expense.routes.js";
 import supportTicketRoutes from "./support-ticket.routes.js";
 import documentRoutes from "./document.routes.js";
@@ -423,6 +424,8 @@ router.use(
   ...operationalGuards,
   configurationRoutes
 );
+
+router.use("/v1/usernames", ...operationalGuards, usernameRoutes);
 
 /**
  * =====================================================

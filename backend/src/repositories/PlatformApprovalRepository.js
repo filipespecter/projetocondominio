@@ -259,6 +259,11 @@ class PlatformApprovalRepository {
               rejectionReason:
                 null,
 
+              // Sigla usada no usuário de síndico, porteiros e moradores (definida na aprovação).
+              ...(data.usernameSigla
+                ? { settings: { ...(condominium.settings && typeof condominium.settings === "object" ? condominium.settings : {}), usernameSigla: data.usernameSigla } }
+                : {}),
+
               trialEndsAt:
                 data.trialEndsAt,
 

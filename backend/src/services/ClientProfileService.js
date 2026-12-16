@@ -1,3 +1,4 @@
+import { validarNovoUsuario } from "./UsernameService.js";
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -44,6 +45,9 @@ export async function updateClientProfile({actor,condominiumId,data,context={}},
     const {id:userId,expectedUpdatedAt:revision,...administrator}=input.administrator;
     const identifiersChanged=administrator.email!==before.administrator.email||administrator.username!==before.administrator.username;
     // Usernames and recovery email must continue to identify one account in this portal.
+    if(administrator.username!==before.administrator.username){
+      await validarNovoUsuario(administrator.username,{ignorarUserId:userId,db:tx});
+    }
     if(identifiersChanged){
       const conflicts=await tx.user.findFirst({where:{id:{not:userId},deletedAt:null,role:{in:roles},OR:[{username:{equals:administrator.username,mode:"insensitive"}},...(administrator.email?[{email:{equals:administrator.email,mode:"insensitive"}}]:[])]},select:{id:true}});
       if(conflicts)throw new ApiError("Usuário ou e-mail já utilizado por outra conta deste portal. Use um identificador exclusivo para permitir login e recuperação sem ambiguidade.",409);

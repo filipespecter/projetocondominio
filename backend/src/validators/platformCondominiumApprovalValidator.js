@@ -59,9 +59,16 @@ const approvalSchema =
             "O nome de usuário deve possuir pelo menos 3 caracteres."
           )
           .max(
-            50,
-            "O nome de usuário deve possuir no máximo 50 caracteres."
+            15,
+            "O nome de usuário deve possuir no máximo 15 caracteres."
           ),
+
+      usernameSigla:
+        z
+          .string()
+          .trim()
+          .max(10, "A sigla deve ter no máximo 5 letras.")
+          .optional(),
 
       password:
         passwordField("senha temporária"),
