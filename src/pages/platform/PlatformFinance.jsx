@@ -8,8 +8,7 @@ import authApi from "../../Services/authApi.js";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { exportSheets, objectRows } from "../../utils/excelExport.js";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
-import PlatformResponsiveContainer from "./PlatformResponsiveContainer.jsx";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import platformApi from "../../Services/platformApi.js";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { Trash2 } from "lucide-react";
@@ -693,7 +692,7 @@ function PlatformFinance() {
       <PlatformCard style={{ marginTop: 18 }}>
         <div style={styles.sectionHeader}><div><h3 style={styles.sectionTitle}>Evolução financeira</h3><p style={styles.help}>Recebimentos e valores em aberto nos últimos seis meses.</p></div></div>
         <div style={{ height: 280, marginTop: 12 }}>
-          <PlatformResponsiveContainer><BarChart data={monthlyChart}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name"/><YAxis tickFormatter={(v)=>`R$${Math.round(v/100)}`}/><Tooltip formatter={(v)=>money(v)}/><Bar dataKey="recebido" name="Recebido" fill="var(--ic-primary-strong)" radius={[6,6,0,0]}/><Bar dataKey="pendente" name="Pendente" fill="var(--ic-primary-border)" radius={[6,6,0,0]}/></BarChart></PlatformResponsiveContainer>
+          <ResponsiveContainer width="100%" height="100%"><BarChart data={monthlyChart}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name"/><YAxis tickFormatter={(v)=>`R$${Math.round(v/100)}`}/><Tooltip formatter={(v)=>money(v)}/><Bar dataKey="recebido" name="Recebido" fill="var(--ic-primary-strong)" radius={[6,6,0,0]}/><Bar dataKey="pendente" name="Pendente" fill="var(--ic-primary-border)" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer>
         </div>
       </PlatformCard>
 
@@ -829,6 +828,13 @@ function PlatformFinance() {
               style={styles.input}
               inputMode="decimal"
             />
+            {activeSubscription?.plan?.monthlyPriceInCents != null && (() => {
+              const official = activeSubscription.plan.monthlyPriceInCents;
+              const final = Math.round(Number(String(amount).replace(",", ".")) * 100);
+              return Number.isFinite(final) && final > 0 ? (
+                <small>Plano: {money(official)}{final < official && ` − desconto de ${money(official - final)}`} · Total: {money(final)}</small>
+              ) : null;
+            })()}
           </label>
 
           <label style={styles.field}>
@@ -863,14 +869,6 @@ function PlatformFinance() {
             </PlatformButton>
           </div>
         </div>
-
-        {activeSubscription?.plan?.monthlyPriceInCents != null && (() => {
-          const official = activeSubscription.plan.monthlyPriceInCents;
-          const final = Math.round(Number(String(amount).replace(",", ".")) * 100);
-          return Number.isFinite(final) && final > 0 ? (
-            <small style={styles.amountSummary}>Plano: {money(official)}{final < official && ` − desconto de ${money(official - final)}`} · Total: {money(final)}</small>
-          ) : null;
-        })()}
 
         {(
           <p style={styles.warning}>
@@ -1287,13 +1285,6 @@ const styles = {
   fieldAction: {
     display: "flex",
     alignItems: "flex-end",
-  },
-
-  amountSummary: {
-    display: "block",
-    marginTop: "8px",
-    color: "#55475f",
-    fontSize: "12px",
   },
 
   warning: {
