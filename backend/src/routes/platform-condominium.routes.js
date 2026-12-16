@@ -1,3 +1,5 @@
+import { disponibilidade } from "./username.routes.js";
+import { sugerirUsuario, siglaDoCondominio, normalizarSigla } from "../services/UsernameService.js";
 import wahaProvisioning from "../services/WahaProvisioningService.js";
 import prisma from "../config/prisma.js";
 import { readClientProfile, updateClientProfile } from "../services/ClientProfileService.js";
@@ -47,6 +49,21 @@ platformCondominiumRoutes.use(
   authMiddleware,
   platformAdminMiddleware
 );
+
+// Padrão de usuário na Central: sugestão para o síndico de um condomínio e checagem de disponibilidade.
+platformCondominiumRoutes.get("/username-available", async (req, res, next) => {
+  try { res.set("Cache-Control", "no-store").json({ success: true, data: await disponibilidade(req.query) }); } catch (error) { next(error); }
+});
+platformCondominiumRoutes.get("/:id/username-suggestion", async (req, res, next) => {
+  try {
+    const condominio = await prisma.condominium.findFirst({ where: { id: req.params.id, deletedAt: null }, select: { name: true, settings: true } });
+    if (!condominio) return res.status(404).json({ success: false, message: "Condomínio não encontrado." });
+    const siglaPadrao = siglaDoCondominio(condominio);
+    const sigla = normalizarSigla(req.query.sigla) ?? siglaPadrao;
+    const data = await sugerirUsuario({ nome: String(req.query.nome ?? "").slice(0, 160), outro: String(req.query.outro ?? "").slice(0, 60), sigla });
+    res.set("Cache-Control", "no-store").json({ success: true, data: { ...data, siglaPadrao } });
+  } catch (error) { next(error); }
+});
 
 platformCondominiumRoutes.get("/:id/whatsapp/provisioning", async (req, res, next) => {
   res.set("Cache-Control", "no-store");

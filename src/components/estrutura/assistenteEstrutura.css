@@ -107,24 +107,3 @@
  .ic-estrutura-acoes,.ic-estrutura-desfazer{margin-left:16px;margin-right:16px}
  .ic-estrutura-acoes button{flex:1 1 100%}
 }
-
-.ic-assist-resumo .is-amarelo{background:#fffbeb}.ic-assist-resumo .is-amarelo strong{color:#a16207}
-.ic-assist-remover{background:#fffbeb;border-color:#fde68a;color:#713f12}
-.ic-assist-popup{display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#f3ecff,#ede4ff);border:1px solid #d8c6fb;color:#3b1d6e;box-shadow:0 10px 24px rgba(92,48,170,.14)}
-.ic-assist-popup svg{flex:0 0 auto;color:#6d28d9}
-.ic-assist-popup strong{display:block;font-size:15px}.ic-assist-popup p{margin:3px 0 0;font-size:13px;line-height:1.45;color:#4c3a6b}
-.ic-assist-popup>div{flex:1;min-width:0}
-.ic-assist-numeracao-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13.5px;color:#4c3a6b}
-.ic-assist-numeracao{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
-.ic-assist-num-bloco{border:1px solid #e6dcf5;border-radius:16px;background:#fff;padding:10px 12px}
-.ic-assist-num-bloco header{display:flex;gap:8px;align-items:center;color:#3b1d6e;margin-bottom:6px}
-.ic-assist-num-andar{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px dashed #eee6f8}
-.ic-assist-num-nome{font-size:12px;font-weight:750;color:#6d5f80;padding-top:8px}
-.ic-assist-num-vagas{display:flex;flex-wrap:wrap;gap:6px}
-.ic-assist-vaga{position:relative;display:inline-flex;align-items:center}
-.ic-assist-vaga input{width:70px;height:34px;box-sizing:border-box;border:1.5px solid #d9cdee;border-radius:10px;padding:0 8px;font-size:13px;font-weight:700;color:#2b1746;background:#fff;text-align:center}
-.ic-assist-vaga.is-vazia input{border-style:dashed;background:#fcfaff}
-.ic-assist-vaga input:focus{outline:none;border-color:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.15)}
-.ic-assist-vaga.is-fixa input{background:#f1edf7;color:#5b4b73;border-color:#e2d9ef;cursor:not-allowed;padding-left:18px}
-.ic-assist-vaga.is-fixa svg{position:absolute;left:6px;color:#8a7aa3}
-@media(max-width:760px){.ic-assist-popup{flex-direction:column;align-items:flex-start}.ic-assist-numeracao{grid-template-columns:1fr}.ic-assist-num-andar{grid-template-columns:1fr}.ic-assist-num-nome{padding-top:0}}

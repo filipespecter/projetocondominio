@@ -1,3 +1,4 @@
+import { validarFormato, garantirDisponivel, normalizarSigla } from "./UsernameService.js";
 import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import Password from "../utils/Password.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -14,33 +15,8 @@ import PlatformApprovalRepository from "../repositories/PlatformApprovalReposito
  */
 class PlatformCondominiumApprovalService {
   normalizeUsername(value) {
-    const username =
-      String(value ?? "")
-        .trim()
-        .toLowerCase();
-
-    if (
-      username.length < 3 ||
-      username.length > 50
-    ) {
-      throw new ApiError(
-        "O nome de usuário deve possuir entre 3 e 50 caracteres.",
-        400
-      );
-    }
-
-    if (
-      !/^[a-z0-9._-]+$/.test(
-        username
-      )
-    ) {
-      throw new ApiError(
-        "O nome de usuário pode conter apenas letras, números, ponto, hífen e underline.",
-        400
-      );
-    }
-
-    return username;
+    // Padrão de usuário: até 15 caracteres, letras/números/ponto/hífen/sublinhado.
+    return validarFormato(value);
   }
 
   normalizeEmail(value) {
@@ -290,6 +266,8 @@ class PlatformCondominiumApprovalService {
       this.normalizeUsername(
         data.username
       );
+    await garantirDisponivel(username);
+    const usernameSigla = normalizarSigla(data.usernameSigla);
 
     validatePasswordPolicy(data.password, "senha temporária");
 
@@ -424,6 +402,7 @@ class PlatformCondominiumApprovalService {
           "PLATFORM_ADMIN",
 
         username,
+        usernameSigla,
         passwordHash,
 
         adminName,

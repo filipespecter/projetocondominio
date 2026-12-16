@@ -1,3 +1,4 @@
+import { garantirDisponivel, validarNovoUsuario } from "./UsernameService.js";
 import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import userRepository from "../repositories/UserRepository.js";
 import Password from "../utils/Password.js";
@@ -395,19 +396,8 @@ class PlatformUserService {
       ? new Date(data.platformStartDate)
       : null;
 
-    const existingUsername =
-      await userRepository
-        .findByUsername(
-          username,
-          null
-        );
-
-    if (existingUsername) {
-      throw new ApiError(
-        "Este username já está sendo utilizado na plataforma.",
-        409
-      );
-    }
+    // Usuário único no sistema inteiro (condomínios e Central).
+    await garantirDisponivel(username);
 
     if (email) {
       const existingEmail =
@@ -668,21 +658,10 @@ class PlatformUserService {
         );
       }
 
-      const existing =
-        await userRepository
-          .findByUsername(
-            username,
-            before.condominiumId
-          );
-
-      if (
-        existing &&
-        existing.id !== id
-      ) {
-        throw new ApiError(
-          "Este username já está sendo utilizado neste condomínio.",
-          409
-        );
+      // Usuário de condomínio segue o padrão (até 15) e é único no sistema inteiro.
+      if (username !== String(before.username ?? "").toLowerCase()) {
+        if (before.condominiumId) await validarNovoUsuario(username, { ignorarUserId: id });
+        else await garantirDisponivel(username, { ignorarUserId: id });
       }
 
       updateData.username =

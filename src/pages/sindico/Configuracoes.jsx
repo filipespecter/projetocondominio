@@ -14,6 +14,7 @@ import { mascaraCNPJ, mascaraTelefone } from "../../utils/mascaras.js";
 import { rotulo } from "../../utils/rotulosPtBr.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
+import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
 
 function Configuracoes() {
   const [abaAtiva, setAbaAtiva] = useState("dados");
@@ -383,12 +384,14 @@ function Configuracoes() {
               </Campo>
 
               <Campo label="Usuário">
-                <input
+                <UsuarioPadrao
+                  key={editId ?? "novo"}
+                  nome={novoUsuario.nome}
                   value={novoUsuario.usuario}
-                  onChange={(e) =>
-                    setNovoUsuario({ ...novoUsuario, usuario: e.target.value })
-                  }
-                  style={styles.input}
+                  novo={!editId}
+                  ignorarUserId={editId}
+                  onChange={(usuario) => setNovoUsuario((atual) => ({ ...atual, usuario }))}
+                  inputStyle={styles.input}
                   disabled={!isMestre}
                 />
               </Campo>
@@ -444,15 +447,13 @@ function Configuracoes() {
 
           <div style={styles.formGrid}>
             <Campo label="Seu usuário de acesso">
-              <input
+              <UsuarioPadrao
+                key={currentUser?.id ?? "mestre"}
                 value={credenciaisMestre.usuario}
-                onChange={(e) =>
-                  setCredenciaisMestre({
-                    ...credenciaisMestre,
-                    usuario: e.target.value
-                  })
-                }
-                style={styles.input}
+                novo={false}
+                ignorarUserId={currentUser?.id ?? null}
+                onChange={(usuario) => setCredenciaisMestre((atual) => ({ ...atual, usuario }))}
+                inputStyle={styles.input}
                 disabled={!isMestre}
               />
             </Campo>

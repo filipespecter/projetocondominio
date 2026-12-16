@@ -11,6 +11,8 @@ import reservationApi from "../../Services/reservationApi";
 import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
+import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
+import usernameApi from "../../Services/usernameApi.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -61,15 +63,11 @@ function Moradores() {
   // Morador cadastrado sem acesso: o backend ainda exige um nome de usuário único,
   // então geramos um interno (nome + unidade + sufixo). O login continua bloqueado
   // até o síndico liberar em "Acesso do morador".
-  function usuarioAutomatico() {
-    const base = String(novoMorador.nome || "morador").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const nome = [base[0], base.length > 1 ? base[base.length - 1] : null].filter(Boolean).join(".").replace(/[^a-z0-9.]/g, "") || "morador";
-    const ap = apartamentos.find((a) => String(a.id) === String(novoMorador.apartamentoId));
-    const unidade = `${ap?.bloco ?? ""}${ap?.numero ?? ""}`.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const sufixo = Math.random().toString(36).slice(2, 6);
-    return [nome, unidade, sufixo].filter(Boolean).join(".").slice(0, 60);
+  // Sem usuário digitado (ex.: cadastro sem acesso): gera pelo padrão do sistema.
+  async function usuarioDoPadrao() {
+    try { return (await usernameApi.sugerir(novoMorador.nome || "morador")).usuario || ""; } catch { return ""; }
   }
+
 
   function hojeLocalISO() {
     const d = new Date();
@@ -202,7 +200,7 @@ function Moradores() {
     const payload = {
       apartmentId: novoMorador.apartamentoId,
       name: novoMorador.nome.trim(),
-      username: novoMorador.usuario.trim() || usuarioAutomatico(),
+      username: novoMorador.usuario.trim() || await usuarioDoPadrao(),
       email: novoMorador.email?.trim() || null,
       whatsappOptIn: novoMorador.whatsappOptIn === true,
       phone: novoMorador.telefone?.trim() || null,
@@ -782,18 +780,14 @@ function Moradores() {
                   Usuário de login{!editId && !createAccess ? " (opcional)" : ""}
                 </label>
 
-                <input
-                  
-                  disabled={!!editId}
-                  placeholder={!editId && !createAccess ? "Deixe em branco para gerar automaticamente" : "Ex: joao101"}
+                <UsuarioPadrao
+                  key={editId ?? "novo"}
+                  nome={novoMorador.nome}
                   value={novoMorador.usuario}
-                  onChange={(e) =>
-                    setNovoMorador({
-                      ...novoMorador,
-                      usuario: e.target.value.replace(/\s/g, "")
-                    })
-                  }
-                  style={styles.input}
+                  novo={!editId}
+                  disabled={!!editId}
+                  onChange={(usuario) => setNovoMorador((atual) => ({ ...atual, usuario }))}
+                  inputStyle={styles.input}
                 />
               </div>
 

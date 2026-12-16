@@ -58,7 +58,7 @@ export default function PredioVisual({ estrutura, existentes = [], editavel = fa
             <div className="ic-predio-corpo">
               {[...b.floors].sort((x, y) => y.floor - x.floor).map((f) => (
                 <div className="ic-predio-andar" key={f.floor}>
-                  {(!casas || f.floor > 0) && <span className="ic-predio-andar-nome">{casas ? `Rua ${f.floor}` : nomeAndar(f.floor)}</span>}
+                  {!casas && <span className="ic-predio-andar-nome">{nomeAndar(f.floor)}</span>}
                   <div className="ic-predio-aptos">
                     {[...f.numbers].sort((x, y) => x.localeCompare(y, "pt-BR", { numeric: true })).map((n) => {
                       const sit = situacao.get(chaveUnidade(bloco, n)) || "nova";

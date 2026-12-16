@@ -8,6 +8,7 @@ import "../../styles/infinityModules.css";
 import { rotulo, traduzirDetalhesAuditoria } from "../../utils/rotulosPtBr.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
+import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -44,6 +45,7 @@ function Porteiros() {
       ...d,
       nome: user.name ?? d.name ?? "",
       usuario: user.username ?? d.username ?? "",
+      userId: d.userId ?? user.id ?? null,
       email: user.email ?? d.email ?? "",
       telefone: user.phone ?? d.phone ?? "",
       codigoPorteiro: d.code ?? d.codigoPorteiro ?? "",
@@ -389,17 +391,14 @@ function Porteiros() {
                     Usuário de login
                   </label>
 
-                  <input
-                    minLength="4"
-                    placeholder="Ex: porteiro01"
+                  <UsuarioPadrao
+                    key={editId ?? "novo"}
+                    nome={novoPorteiro.nome}
                     value={novoPorteiro.usuario}
-                    onChange={(e) =>
-                      setNovoPorteiro({
-                        ...novoPorteiro,
-                        usuario: e.target.value.replace(/\s/g, "")
-                      })
-                    }
-                    style={styles.input}
+                    novo={editId === null}
+                    ignorarUserId={novoPorteiro.userId ?? null}
+                    onChange={(usuario) => setNovoPorteiro((atual) => ({ ...atual, usuario }))}
+                    inputStyle={styles.input}
                   />
                 </div>
 

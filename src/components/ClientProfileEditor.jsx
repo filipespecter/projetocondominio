@@ -7,7 +7,7 @@ import "./ClientProfileEditor.css";
 const condominiumFields=[["name","Nome do condomínio","text",true],["legalName","Razão social"],["document","Documento (CPF / CNPJ)"],["contactName","Contato principal"],["email","E-mail do condomínio","email"],["phone","Telefone do condomínio","tel"],["postalCode","CEP"],["addressLine","Rua / avenida"],["addressNumber","Número"],["addressExtra","Complemento"],["neighborhood","Bairro"],["city","Cidade"],["state","UF"]];
 const administratorFields=[["name","Nome do administrador","text",true],["username","Usuário de acesso","text",true],["email","E-mail da conta / recuperação","email"],["phone","Telefone do administrador","tel"],["document","Documento do administrador"]];
 const billingFields=[["name","Responsável financeiro"],["email","E-mail financeiro","email"],["phone","Telefone financeiro","tel"]];
-const limits={name:160,legalName:200,document:30,contactName:160,email:200,phone:30,postalCode:10,addressLine:250,addressNumber:30,addressExtra:120,neighborhood:120,city:120,state:2,username:100};
+const limits={name:160,legalName:200,document:30,contactName:160,email:200,phone:30,postalCode:10,addressLine:250,addressNumber:30,addressExtra:120,neighborhood:120,city:120,state:2,username:15};
 export default function ClientProfileEditor({client,onSaved}){
  const [allowed,setAllowed]=useState(false),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[profile,setProfile]=useState(null),[message,setMessage]=useState(""),[success,setSuccess]=useState(false);
  useEffect(()=>{let active=true;authApi.me().then(user=>{if(active)setAllowed(["PLATFORM_OWNER","PLATFORM_ADMIN"].includes(user?.role)&&user?.condominiumId==null);}).catch(()=>{});return()=>{active=false;};},[]);

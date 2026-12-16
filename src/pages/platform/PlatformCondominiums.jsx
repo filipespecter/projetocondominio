@@ -16,6 +16,7 @@ import {
 } from "../../components/PlatformUi.jsx";
 import SenhaInput from "../../components/SenhaInput.jsx";
 import { erroSenha, SENHA_REGRA_TEXTO } from "../../utils/senhaPolicy.js";
+import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
 
 function PlatformCondominiums() {
   const [
@@ -110,21 +111,14 @@ function PlatformCondominiums() {
       return;
     }
 
-    const baseUsername = String(
-      item.contactName ?? item.name ?? "sindico"
-    )
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ".")
-      .replace(/^\.|\.$/g, "")
-      .slice(0, 40) || "sindico";
+    // Usuário do síndico: gerado pelo padrão (nome + outro nome + sigla + número) no campo do formulário.
 
     setApprovalTarget(item);
     setApprovedAccess(null);
     setApprovalForm({
       planId: activePlan.id,
-      username: baseUsername,
+      username: "",
+      usernameSigla: "",
       password: "",
       passwordConfirmation: "",
       gracePeriodDays: 5,
@@ -382,7 +376,7 @@ function PlatformCondominiums() {
                   <span>O dia em que você confirmar a aprovação será o primeiro dia da assinatura. A próxima cobrança será calculada automaticamente um ciclo depois.</span>
                 </div>
                 <div style={styles.formGrid}>
-                  <label style={styles.field}><span style={styles.label}>Plano *</span>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Plano *</span>
                     <select style={styles.input} value={approvalForm.planId} onChange={(e) => {
                       const plan = plans.find((p) => p.id === e.target.value);
                       updateApproval("planId", e.target.value);
@@ -391,17 +385,18 @@ function PlatformCondominiums() {
                       {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {((plan.monthlyPriceInCents ?? 0)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}</option>)}
                     </select>
                   </label>
-                  <label style={styles.field}><span style={styles.label}>Status inicial</span>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Status inicial</span>
                     <select style={styles.input} value={approvalForm.initialStatus} onChange={(e)=>updateApproval("initialStatus",e.target.value)}><option value="ACTIVE">Ativo</option><option value="TRIAL">Teste</option></select>
                   </label>
-                  <label style={styles.field}><span style={styles.label}>Usuário *</span><input style={styles.input} value={approvalForm.username} onChange={(e)=>updateApproval("username",e.target.value)} required minLength={3}/></label>
-                  <label style={styles.field}><span style={styles.label}>Tolerância após vencimento (dias)</span><input style={styles.input} type="number" min="0" max="30" value={approvalForm.gracePeriodDays} onChange={(e)=>updateApproval("gracePeriodDays",e.target.value)}/></label>
-                  <label style={styles.field}><span style={styles.label}>Senha temporária *</span><SenhaInput style={styles.input} autoComplete="new-password" value={approvalForm.password} onChange={(e)=>updateApproval("password",e.target.value)} required minLength={8} maxLength={128}/><span className="ic-senha-regra">{SENHA_REGRA_TEXTO}</span></label>
-                  <label style={styles.field}><span style={styles.label}>Confirmar senha *</span><SenhaInput style={styles.input} autoComplete="new-password" value={approvalForm.passwordConfirmation} onChange={(e)=>updateApproval("passwordConfirmation",e.target.value)} required minLength={8} maxLength={128}/></label>
-                  <label style={styles.field}><span style={styles.label}>Administrador *</span><input style={styles.input} value={approvalForm.adminName} onChange={(e)=>updateApproval("adminName",e.target.value)} required/></label>
-                  <label style={styles.field}><span style={styles.label}>E-mail *</span><input style={styles.input} type="email" value={approvalForm.adminEmail} onChange={(e)=>{updateApproval("adminEmail",e.target.value); updateApproval("billingEmail",e.target.value)}} required/></label>
-                  <label style={styles.field}><span style={styles.label}>WhatsApp *</span><input style={styles.input} value={approvalForm.adminPhone} onChange={(e)=>{updateApproval("adminPhone",e.target.value); updateApproval("billingPhone",e.target.value)}} required/></label>
-                  <label style={styles.field}><span style={styles.label}>Valor mensal (R$)</span><input style={styles.input} type="number" min="0" step="0.01" value={approvalForm.priceInCents === "" ? "" : Number(approvalForm.priceInCents) / 100} onChange={(e)=>updateApproval("priceInCents",e.target.value === "" ? "" : Math.round(Number(e.target.value) * 100))}/></label>
+                  <div style={styles.approvalField}><span style={styles.approvalLabel}>Usuário *</span><UsuarioPadrao central condominioId={approvalTarget.id} nome={approvalForm.adminName} sigla={approvalForm.usernameSigla} onSigla={(sg)=>setApprovalForm((atual)=>atual && !atual.usernameSigla ? { ...atual, usernameSigla: sg } : atual)} value={approvalForm.username} onChange={(v)=>updateApproval("username",v)} inputStyle={styles.input} required/></div>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Sigla do condomínio</span><input style={styles.input} value={approvalForm.usernameSigla} maxLength={5} placeholder="Ex.: rvi" onChange={(e)=>updateApproval("usernameSigla",e.target.value.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g,"").slice(0,5))}/><span className="ic-senha-regra">Usada no usuário do síndico, porteiros e moradores (até 5 letras).</span></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Tolerância após vencimento (dias)</span><input style={styles.input} type="number" min="0" max="30" value={approvalForm.gracePeriodDays} onChange={(e)=>updateApproval("gracePeriodDays",e.target.value)}/></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Senha temporária *</span><SenhaInput style={styles.input} autoComplete="new-password" value={approvalForm.password} onChange={(e)=>updateApproval("password",e.target.value)} required minLength={8} maxLength={128}/><span className="ic-senha-regra">{SENHA_REGRA_TEXTO}</span></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Confirmar senha *</span><SenhaInput style={styles.input} autoComplete="new-password" value={approvalForm.passwordConfirmation} onChange={(e)=>updateApproval("passwordConfirmation",e.target.value)} required minLength={8} maxLength={128}/></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Administrador *</span><input style={styles.input} value={approvalForm.adminName} onChange={(e)=>updateApproval("adminName",e.target.value)} required/></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>E-mail *</span><input style={styles.input} type="email" value={approvalForm.adminEmail} onChange={(e)=>{updateApproval("adminEmail",e.target.value); updateApproval("billingEmail",e.target.value)}} required/></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>WhatsApp *</span><input style={styles.input} value={approvalForm.adminPhone} onChange={(e)=>{updateApproval("adminPhone",e.target.value); updateApproval("billingPhone",e.target.value)}} required/></label>
+                  <label style={styles.approvalField}><span style={styles.approvalLabel}>Valor mensal (R$)</span><input style={styles.input} type="number" min="0" step="0.01" value={approvalForm.priceInCents === "" ? "" : Number(approvalForm.priceInCents) / 100} onChange={(e)=>updateApproval("priceInCents",e.target.value === "" ? "" : Math.round(Number(e.target.value) * 100))}/></label>
                 </div>
               </div>
             )}
@@ -600,6 +595,26 @@ const styles = {
   field: {
     display: "grid",
     gap: "7px",
+  },
+
+  // Formulário de aprovação: rótulos com a mesma altura (1 ou 2 linhas) e campos colados ao topo,
+  // para os inputs de cada linha ficarem alinhados mesmo quando um campo tem texto de ajuda.
+  approvalField: {
+    display: "grid",
+    gridTemplateRows: "minmax(28px, auto) auto",
+    alignContent: "start",
+    rowGap: "7px",
+    minWidth: 0,
+  },
+
+  approvalLabel: {
+    alignSelf: "end",
+    color: "#63566c",
+    fontSize: "11px",
+    fontWeight: 900,
+    textTransform: "uppercase",
+    letterSpacing: "0.5px",
+    lineHeight: 1.25,
   },
 
   input: {

@@ -1,0 +1,13 @@
+.ic-usuario-padrao{display:grid;gap:6px;min-width:0}
+.ic-usuario-padrao-campo{position:relative}
+.ic-usuario-padrao-campo>input{width:100%;box-sizing:border-box;padding-right:104px}
+.ic-usuario-padrao-campo>input.is-ok{border-color:#16a34a!important}
+.ic-usuario-padrao-campo>input.is-erro{border-color:#dc2626!important;background:#fef2f2!important}
+.ic-usuario-padrao-selo{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:#dcfce7;color:#166534;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:800;pointer-events:none;white-space:nowrap}
+.ic-usuario-padrao-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#5b4b73}
+.ic-usuario-padrao-opcoes button{min-height:30px;border:1px solid #d8c7f5;background:#faf7ff;color:#4c1d95;border-radius:999px;padding:0 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.ic-usuario-padrao-opcoes button.is-ativo{background:#6d28d9;border-color:#6d28d9;color:#fff}
+.ic-usuario-padrao-ajuda{font-size:12px;line-height:1.4;color:#5b4b73;font-weight:500}
+.ic-usuario-padrao-erro{font-size:12.5px;line-height:1.4;color:#b91c1c;font-weight:800}
+.ic-usuario-padrao-refazer{justify-self:start;border:0;background:none;color:#6d28d9;font-weight:800;font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline;font-family:inherit}
+@media(max-width:480px){.ic-usuario-padrao-campo>input{padding-right:12px}.ic-usuario-padrao-selo{position:static;transform:none;justify-self:start;display:inline-block;margin-top:4px}}

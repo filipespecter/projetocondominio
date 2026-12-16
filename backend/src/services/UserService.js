@@ -1,3 +1,4 @@
+import { validarNovoUsuario } from "./UsernameService.js";
 import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import BaseService from "./BaseService.js";
 import AuthService from "./AuthService.js";
@@ -183,24 +184,12 @@ class UserService extends BaseService {
     username,
     email,
     ignoredUserId = null,
+    usernameChanged = true,
   }) {
-    const normalizedUsername =
-      this.normalizeUsername(username);
-
-    const existingUsername =
-      await userRepository.findByUsername(
-        normalizedUsername,
-        condominiumId
-      );
-
-    if (
-      existingUsername &&
-      existingUsername.id !== ignoredUserId
-    ) {
-      throw new ApiError(
-        "Este nome de usuário já está cadastrado neste condomínio.",
-        409
-      );
+    // Usuário novo ou alterado: padrão de até 15 caracteres e único no SISTEMA inteiro
+    // (não só no condomínio), para o login nunca ficar ambíguo entre condomínios.
+    if (usernameChanged) {
+      await validarNovoUsuario(username, { ignorarUserId: ignoredUserId });
     }
 
     const normalizedEmail =
@@ -395,6 +384,9 @@ class UserService extends BaseService {
     ) {
       await this.validateUniqueCredentials({
         condominiumId,
+        usernameChanged:
+          data.username !== undefined &&
+          this.normalizeUsername(data.username) !== String(existingUser.username).toLowerCase(),
         username:
           data.username ??
           existingUser.username,
