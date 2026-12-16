@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import api from "../Services/api.js";
 import {confirmDialog} from "./GlobalDialogs.jsx";
 import {mascaraCNPJ} from "../utils/mascaras.js";
+import SenhaInput from "./SenhaInput.jsx";
 
 const brl=cents=>(cents/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const endpoint="/v1/configuration/requests";
@@ -93,7 +94,7 @@ export default function CondominiumRequests({mode,condominium}){
    <p>O pedido vai para revisão da Central. Nenhum dado é apagado nesta etapa.</p>
    <label>Digite REINICIAR {condominium}<input name="confirmation" required/></label>
    <label>Seu usuário<input name="username" autoComplete="username" required/></label>
-   <label>Sua senha<input name="password" type="password" autoComplete="current-password" required/></label>
+   <label>Sua senha<SenhaInput name="password" autoComplete="current-password" required/></label>
    </>}
    <button className="ic-pkg-primary" disabled={busy}>{mode==="PAY"?"Solicitar pagamento antecipado":"Enviar solicitação à Central"}</button>
   </form>

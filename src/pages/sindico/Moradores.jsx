@@ -10,6 +10,7 @@ import residentApi from "../../Services/residentApi";
 import reservationApi from "../../Services/reservationApi";
 import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
+import SenhaInput from "../../components/SenhaInput.jsx";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -801,8 +802,7 @@ function Moradores() {
                   {editId ? "Senha protegida — redefina abaixo" : "Senha temporária inicial"}
                 </label>
 
-                <input
-                  type="password"
+                <SenhaInput
                   minLength="8"
                   disabled={!!editId || !createAccess}
                   placeholder={editId ? "A senha atual não é exibida" : "Senha temporária de primeiro acesso"}
