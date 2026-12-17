@@ -180,9 +180,6 @@ class ContractService {
     await this.validateRelations(condominiumId, data);
     const normalized = this.normalize(data);
     normalized.contractKind ||= "CONTRACT";
-    if (normalized.contractKind === "CONTRACT" && !normalized.endDate) {
-      throw new ApiError("Informe o vencimento do contrato.", 422);
-    }
     if (normalized.endDate && normalized.endDate < normalized.startDate) {
       throw new ApiError("O vencimento não pode ser anterior ao início.", 422);
     }
@@ -242,7 +239,6 @@ class ContractService {
     const kind = normalized.contractKind ?? before.contractKind ?? "CONTRACT";
     const start = normalized.startDate ?? new Date(before.startDate);
     const end = data.endDate !== undefined ? normalized.endDate : (before.endDate ? new Date(before.endDate) : null);
-    if (kind === "CONTRACT" && !end) throw new ApiError("Informe o vencimento do contrato.", 422);
     if (end && end < start) throw new ApiError("O vencimento não pode ser anterior ao início.", 422);
     if (kind === "ONE_OFF_SERVICE") {
       normalized.autoRenew = false;

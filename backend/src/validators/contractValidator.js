@@ -29,7 +29,6 @@ const base = {
 };
 
 export const createContractSchema=z.object(base).strict().superRefine((data,ctx)=>{
-  if(data.contractKind==="CONTRACT"&&!data.endDate)ctx.addIssue({code:z.ZodIssueCode.custom,path:["endDate"],message:"Informe o vencimento do contrato."});
   if(data.endDate&&new Date(data.endDate)<new Date(data.startDate))ctx.addIssue({code:z.ZodIssueCode.custom,path:["endDate"],message:"O vencimento não pode ser anterior ao início."});
 });
 

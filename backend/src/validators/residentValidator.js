@@ -254,6 +254,14 @@ const birthDateSchema = z
   .refine((value) => value >= "1900-01-01", "Data de nascimento inválida.");
 
 /**
+ * Data de nascimento opcional: vazio vira null (sem data); preenchida segue as regras acima.
+ */
+const optionalBirthDateSchema = z.preprocess(
+  (value) => (value === undefined ? undefined : value === null || String(value).trim() === "" ? null : value),
+  birthDateSchema.nullable().optional()
+);
+
+/**
  * Senha inicial do morador.
  */
 const passwordSchema = passwordField("senha");
@@ -266,7 +274,7 @@ export const createResidentSchema = z
     apartmentId:
       uuidSchema,
     birthDate:
-      birthDateSchema,
+      optionalBirthDateSchema,
 
     name:
       nameSchema,
@@ -357,7 +365,7 @@ export const updateResidentSchema = z
     apartmentId:
       uuidSchema.optional(),
     birthDate:
-      birthDateSchema.optional(),
+      optionalBirthDateSchema,
 
     name:
       nameSchema.optional(),
