@@ -35,7 +35,7 @@ test("serviço avulso não exige vencimento nem renovação", () => {
   assert.equal(result.data.contractKind, "ONE_OFF_SERVICE");
 });
 
-test("contrato recorrente continua exigindo vencimento", () => {
+test("contrato recorrente aceita vencimento em branco (opcional desde 17/12/2026)", () => {
   const result = createContractSchema.safeParse({
     supplierId: UUID_A,
     contractKind: "CONTRACT",
@@ -43,7 +43,8 @@ test("contrato recorrente continua exigindo vencimento", () => {
     description: "Manutenção preventiva mensal",
     startDate: "2026-09-20",
   });
-  assert.equal(result.success, false);
+  assert.equal(result.success, true);
+  assert.equal(result.data.endDate ?? null, null);
 });
 
 test("morador informa prestador particular com janela válida", () => {

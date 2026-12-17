@@ -175,11 +175,7 @@ function Moradores() {
       notify(precisaUsuario ? "Preencha nome, usuário e apartamento." : "Preencha nome e apartamento.", "error");
       return false;
     }
-    if (!novoMorador.dataNascimento) {
-      notify("Informe a data de nascimento do morador.", "error");
-      return false;
-    }
-    if (novoMorador.dataNascimento > hojeISO()) {
+    if (novoMorador.dataNascimento && novoMorador.dataNascimento > hojeISO()) {
       notify("A data de nascimento não pode ser no futuro.", "error");
       return false;
     }
@@ -205,7 +201,7 @@ function Moradores() {
       whatsappOptIn: novoMorador.whatsappOptIn === true,
       phone: novoMorador.telefone?.trim() || null,
       document: novoMorador.documento?.trim() || null,
-      birthDate: novoMorador.dataNascimento,
+      birthDate: novoMorador.dataNascimento || null,
       residentType: typeBack[novoMorador.tipoMorador] ?? "OWNER",
       isPrimary: Boolean(novoMorador.moradorPrincipal),
       isSecondary:Boolean(novoMorador.moradorSecundario),
@@ -694,12 +690,11 @@ function Moradores() {
               <div style={styles.formRow}><label style={styles.checkRow}><input type="checkbox" style={styles.checkInput} checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /><span style={styles.checkText}>Morador autorizou receber avisos de encomendas por WhatsApp neste número</span></label></div>
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Data de nascimento *
+                  Data de nascimento (opcional)
                 </label>
 
                 <input
                   type="date"
-                  required
                   max={hojeISO()}
                   min="1900-01-01"
                   value={novoMorador.dataNascimento || ""}
