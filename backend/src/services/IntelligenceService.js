@@ -451,7 +451,7 @@ export async function intelligence(user, query = {}, db = prisma, options = {}) 
     overlaps = new Set(),
     activeByUser = new Map(),
     activeAll = new Set();
-  const effective = s => s.revokedAt ?? new Date(Math.min(+s.expiresAt, +s.lastInteractionAt + s.user.idleTimeoutMinutes * 60000));
+  const effective = s => s.revokedAt ?? s.expiresAt;
   const timeline = [...sessions.flatMap(s => [{
     time: +s.createdAt,
     kind: 0,
@@ -487,7 +487,7 @@ export async function intelligence(user, query = {}, db = prisma, options = {}) 
     }
   }
   const sessionsView = sessions.map(s => {
-    const effectiveEnd = s.revokedAt ?? new Date(Math.min(+s.expiresAt, +s.lastInteractionAt + s.user.idleTimeoutMinutes * 60000));
+    const effectiveEnd = s.revokedAt ?? s.expiresAt;
     return {
       id: s.id,
       userId: s.userId,

@@ -199,6 +199,9 @@ async function performRefreshToken() {
         }
       );
 
+    if (response.status >= 500 || [408, 429].includes(response.status)) {
+      throw new Error("Serviço de renovação temporariamente indisponível.");
+    }
     const payload =
       await parseResponse(
         response
@@ -221,10 +224,9 @@ async function performRefreshToken() {
     });
 
     return payload.data.accessToken;
-  } catch {
-    clearTokens();
-
-    return null;
+  } catch (error) {
+    // A indisponibilidade da rede não confirma uma revogação.
+    throw Object.assign(new Error("Não foi possível renovar a sessão.", { cause: error }), { status: 0 });
   }
 }
 

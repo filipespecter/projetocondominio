@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import api from "../../Services/api.js";
 import platformApi from "../../Services/platformApi.js";
 import { rotuloCategoriaSuporte } from "../../utils/central.js";
 import {
@@ -13,7 +14,7 @@ import {
 const STATUS = {
   OPEN: "Aberta",
   IN_PROGRESS: "Em atendimento",
-  WAITING_CUSTOMER: "Aguardando cliente",
+  WAITING_CUSTOMER: "Aguardando solicitante",
   RESOLVED: "Resolvida",
   CLOSED: "Encerrada",
 };
@@ -33,6 +34,10 @@ function listOf(data) {
 }
 
 export default function PlatformSupport() {
+  const [agents,setAgents]=useState([]);
+  const [deliveryWarning,setDeliveryWarning]=useState("");
+  useEffect(()=>{api.get("/v1/platform/support/agents").then(r=>setAgents(r.data||[])).catch(()=>setDeliveryWarning("Falha ao consultar colaboradores."));},[]);
+  function delivery(result){setDeliveryWarning(result?.delivery?.failed?"Ação salva. Uma ou mais notificações não foram confirmadas.":"")}
   const [tickets, setTickets] = useState([]);
   const [stats, setStats] = useState(null);
   const [current, setCurrent] = useState(null);
@@ -101,7 +106,7 @@ export default function PlatformSupport() {
     setSaving(true);
     setError("");
     try {
-      await platformApi.support.updateTicket(id, payload);
+      delivery(await platformApi.support.updateTicket(id, payload));
       await load();
     } catch (err) {
       setError(err?.message ?? "Não foi possível atualizar a solicitação.");
@@ -128,11 +133,12 @@ export default function PlatformSupport() {
     setSaving(true);
     setError("");
     try {
-      await platformApi.support.updateTicket(resolutionTarget.id, {
+      const response=await platformApi.support.updateTicket(resolutionTarget.id, {
         status: "RESOLVED",
         resolution: resolution.trim(),
         ...(approveAdvance?{approveAdvance:true}:{}),
       });
+      delivery(response);
       setResolutionTarget(null);
       setResolution("");
       await load();
@@ -189,12 +195,13 @@ export default function PlatformSupport() {
       />
       <PlatformError message={error} />
 
+      {deliveryWarning&&<p role="alert">{deliveryWarning}</p>}
       <div className="support-stats">
         {[
           ["Abertas", stats?.open ?? 0],
           ["Críticas", stats?.critical ?? 0],
           ["Altas", stats?.high ?? 0],
-          ["Aguardando cliente", stats?.waiting ?? 0],
+          ["Aguardando solicitante", stats?.waiting ?? 0],
           ["Resolvidas", stats?.resolved ?? 0],
         ].map(([label, value]) => (
           <PlatformCard key={label}>
@@ -233,6 +240,8 @@ export default function PlatformSupport() {
                     {ticket.condominium?.name ?? "Condomínio"} · {rotuloCategoriaSuporte(ticket.category)} · aberta em {formatDate(ticket.openedAt)}
                   </div>
                   <p>{ticket.description}</p>
+                  {ticket.metadata?.contact&&<p style={{overflowWrap:"anywhere"}}>{ticket.metadata.contact.email} · {ticket.metadata.contact.phone}</p>}
+                  {ticket.metadata?.timeline?.map((x,i)=><small key={i} style={{display:"block"}}>{formatDate(x.at)} · {x.action} · {x.actor}</small>)}
                   <div className="chips">
                     <span className={`priority p-${ticket.priority}`}>{PRIORITY[ticket.priority] ?? ticket.priority}</span>
                     <span className="status">{STATUS[ticket.status] ?? ticket.status}</span>
@@ -247,12 +256,19 @@ export default function PlatformSupport() {
                   ) : null}
                 </div>
 
-                <div className="actions">
+                <div className="actions" style={{minWidth:0,maxWidth:"100%",flexWrap:"wrap"}}>
+                 {ticket.category!=="PAGAMENTO_ANTECIPADO"&&!["RESOLVED","CLOSED"].includes(ticket.status)&&<>
+                  {!ticket.metadata?.viewedAt&&<button disabled={saving} onClick={()=>update(ticket.id,{viewed:true})}>Confirmar leitura</button>}
+                  {!!agents.length&&<select aria-label="Encaminhar chamado" style={{maxWidth:"100%",minWidth:0}} value="" disabled={saving} onChange={e=>{if(e.target.value)update(ticket.id,{assignedToUserId:e.target.value})}}><option value="">Encaminhar para…</option>{agents.filter(a=>a.id!==ticket.assignedToUserId).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>}
+                 </>}
                   {!ticket.assignedTo?.id && !["RESOLVED", "CLOSED"].includes(ticket.status) ? (
                     <button disabled={saving} onClick={() => update(ticket.id, { assignToMe: true, status: "IN_PROGRESS" })}>Assumir</button>
                   ) : null}
-                  {!["RESOLVED", "CLOSED"].includes(ticket.status) ? (
-                    <button disabled={saving} onClick={() => update(ticket.id, { status: "WAITING_CUSTOMER" })}>Aguardar cliente</button>
+                  {!["RESOLVED", "CLOSED", "WAITING_CUSTOMER"].includes(ticket.status) ? (
+                    <button disabled={saving} onClick={() => update(ticket.id, { status: "WAITING_CUSTOMER" })}>Aguardar solicitante</button>
+                  ) : null}
+                  {ticket.status === "WAITING_CUSTOMER" ? (
+                    <button disabled={saving} onClick={() => update(ticket.id, { status: "IN_PROGRESS" })}>Retomar atendimento</button>
                   ) : null}
                   {!["RESOLVED", "CLOSED"].includes(ticket.status) ? (
                     <button disabled={saving} onClick={() => openResolution(ticket)}>Resolver</button>

@@ -4,6 +4,24 @@ import NotificationService from "./NotificationService.js";
 import { ApiError } from "../utils/ApiError.js";
 import { removeStoredFile, saveFileDataUrl, sanitizeFileName, storedFileAsDataUrl } from "../utils/fileStorage.js";
 
+import prisma from "../config/prisma.js";
+
+export async function documentLinks(condominiumId, data, before = {}, db = prisma) {
+  const { apartmentId = null, residentId = null, visibility } = { ...before, ...data };
+  if ((apartmentId || residentId) && visibility !== "MANAGERS_ONLY")
+    throw new ApiError("Documentos vinculados são restritos à gestão.", 422);
+  // Vínculo já salvo e não alterado fica como histórico, mesmo que o morador tenha sido
+  // excluído ou mudado de unidade: editar só o título não pode travar o documento.
+  const mudouUnidade = (before.apartmentId ?? null) !== apartmentId;
+  const mudouMorador = (before.residentId ?? null) !== residentId;
+  if (!mudouUnidade && !mudouMorador) return {apartmentId, residentId};
+  if (apartmentId && mudouUnidade && !await db.apartment.findFirst({where:{id:apartmentId, condominiumId, deletedAt:null},select:{id:true}}))
+    throw new ApiError("Unidade indisponível neste condomínio.", 422);
+  if (residentId && !await db.resident.findFirst({where:{id:residentId, condominiumId, deletedAt:null, ...(apartmentId ? {apartmentId} : {})},select:{id:true}}))
+    throw new ApiError("Confira o morador e a unidade selecionados.", 422);
+  return {apartmentId, residentId};
+}
+
 class DocumentService {
   normalizeDate(value, label = "Data") {
     if (!value) return null;
@@ -64,9 +82,11 @@ class DocumentService {
   }
 
   async create(condominiumId, data, user, requestContext = null) {
+    const links = await documentLinks(condominiumId,data);
     const saved = await saveFileDataUrl(data.fileDataUrl, "documents");
     try {
       const document = await documentRepository.createForCondominium(condominiumId, user.id, {
+        ...links,
         title: data.title.trim(),
         description: data.description ?? null,
         category: data.category,
@@ -93,10 +113,11 @@ class DocumentService {
   async update(id, condominiumId, data, user, requestContext = null) {
     const before = await documentRepository.findById(id, condominiumId);
     if (!before) throw new ApiError("Documento não encontrado.", 404);
+    const links = await documentLinks(condominiumId,data,before);
     let saved = null;
     try {
       if (data.fileDataUrl) saved = await saveFileDataUrl(data.fileDataUrl, "documents");
-      const update = {};
+      const update = { ...links };
       for (const key of ["title", "description", "category", "visibility"]) {
         if (data[key] !== undefined) update[key] = data[key];
       }

@@ -101,6 +101,16 @@ export function montarEstruturaDasRespostas(r) {
     }
     const g = casas ? casasDoPadrao(p, prefixo) : andaresDoPadrao(p, prefixo);
     if (g.erro) return { erro: comBlocos ? `${casas ? "Quadra" : "Bloco"} ${nome}: ${g.erro}` : g.erro };
+    if(p.sequencia==="livre"){
+      const start=Number(p.primeiro??1),step=Number(p.passo??1),jump=Number(p.salto??0);
+      if(![start,step,jump].every(Number.isSafeInteger)||start<0||step<1||jump<0||p.primeiro==="")return {erro:"Confira o início, incremento e salto por andar."};
+      let index=0;
+      const seen=new Set();
+      for(const [i,f] of g.floors.entries()){
+        f.numbers=f.numbers.map((_,k)=>prefixo+String(start+(jump?i*jump+k*step:index++*step)));
+        for(const n of f.numbers){if(seen.has(n))return {erro:"A sequência repete números. Aumente o salto por andar."};seen.add(n)}
+      }
+    }
     if (g.floors.some((f) => f.numbers.some((n) => !NUMERO_VALIDO.test(n)))) return { erro: "Algum número de apartamento ficou grande demais (máximo de 12 caracteres)." };
     total += g.floors.reduce((s, f) => s + f.numbers.length, 0);
     blocks.push({ name: comBlocos ? nome : "", floors: g.floors });

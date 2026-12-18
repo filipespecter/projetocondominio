@@ -1,30 +1,21 @@
 import UserSessionService from "../services/UserSessionService.js";
 import { Router } from "express";
-import { z } from "zod";
 import prisma from "../config/prisma.js";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
 import { requireTrustedOrigin } from "../middlewares/securityMiddleware.js";
-import { idleMinutes, sessionDeadline } from "../utils/sessionIdle.js";
+import { sessionDeadline } from "../utils/sessionIdle.js";
 import { ApiError } from "../utils/ApiError.js";
 const routes = Router();
 routes.use(authMiddleware);
 async function status(req) {
-  const [user, session] = await Promise.all([prisma.user.findUnique({
-    where: {
-      id: req.user.id
-    },
-    select: {
-      idleTimeoutMinutes: true
-    }
-  }), prisma.authSession.findUnique({
-    where: {
-      id: req.auth.payload.sid
-    }
-  })]);
+  const session = await prisma.authSession.findUnique({
+    where: { id: req.auth.payload.sid }
+  });
+  if (!session || session.revokedAt) throw new ApiError("Sessão encerrada.", 401);
   return {
-    minutes: idleMinutes(user.idleTimeoutMinutes),
-    expirationReason: +session.expiresAt <= sessionDeadline(session,user) ? "expiracao" : "inatividade",
-    expiresAt: new Date(sessionDeadline(session, user)).toISOString()
+    minutes: null,
+    expirationReason: "expiracao",
+    expiresAt: new Date(sessionDeadline(session)).toISOString()
   };
 }
 routes.get("/", async (req, res, next) => {
@@ -37,27 +28,8 @@ routes.get("/", async (req, res, next) => {
     next(e);
   }
 });
-routes.patch("/", requireTrustedOrigin, async (req, res, next) => {
-  try {
-    const parsed = z.object({
-      minutes: z.union([z.literal(15), z.literal(30), z.literal(45), z.literal(60)])
-    }).strict().safeParse(req.body);
-    if (!parsed.success) throw new ApiError("Selecione 15, 30, 45 ou 60 minutos.", 422);
-    await prisma.user.update({
-      where: {
-        id: req.user.id
-      },
-      data: {
-        idleTimeoutMinutes: parsed.data.minutes
-      }
-    });
-    res.json({
-      success: true,
-      data: await status(req)
-    });
-  } catch (e) {
-    next(e);
-  }
+routes.patch("/", requireTrustedOrigin, (req, res) => {
+  res.status(409).json({ success: false, message: "O limite por inatividade está desativado." });
 });
 routes.post("/activity", requireTrustedOrigin, async (req, res, next) => {
   try {

@@ -65,7 +65,7 @@ export const ROTULOS = {
   EMAIL: "E-mail", WHATSAPP: "WhatsApp",
 
   // Sessões
-  NEW_LOGIN: "Novo login", ADMIN_END: "Encerrada pela gestão", EXPIRY_INFERRED: "Expirada por inatividade",
+  NEW_LOGIN: "Novo login", ADMIN_END: "Encerrada pela gestão", EXPIRY_INFERRED: "Credencial expirada",
   PASSWORD_CHANGED: "Senha alterada", ADMIN_PASSWORD_RESET: "Senha redefinida pela gestão",
   PASSWORD_RESET: "Senha redefinida", SECURITY_VERSION_CHANGED: "Credenciais atualizadas",
   CLIENT_PROFILE_ACCESS_CHANGED: "Acesso do cliente alterado", REFRESH_REUSE_DETECTED: "Encerrada por segurança",

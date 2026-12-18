@@ -21,6 +21,7 @@ platformSupportRoutes.use(
   platformAdminMiddleware
 );
 
+platformSupportRoutes.get("/agents",(req,res,next)=>SupportTicketController.agents(req,res,next));
 platformSupportRoutes.get(
   "/tickets/statistics",
   (req, res, next) => SupportTicketController.stats(req, res, next)

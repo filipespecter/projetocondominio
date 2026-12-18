@@ -31,6 +31,8 @@ function Apartamentos() {
   const [apartamentos, setApartamentos] = useState([]);
   const [mostrarModal, setMostrarModal] = useState(false);
   const [busca, setBusca] = useState("");
+  const [ordem,setOrdem]=useState("original"),[piso,setPiso]=useState(""),[torre,setTorre]=useState("");
+  const comparar=(a,b)=>String(a).localeCompare(String(b),"pt-BR",{numeric:true,sensitivity:"base"});
   const [filtroStatus, setFiltroStatus] = useState("Todos");
   const [novoAp, setNovoAp] = useState(estadoInicialApartamento);
   const [editId, setEditId] = useState(null);
@@ -85,7 +87,11 @@ function Apartamentos() {
       ap.morador?.toLowerCase().includes(texto) ||
       ap.moradoresNomes?.join(" ").toLowerCase().includes(texto) ||
       ap.status?.toLowerCase().includes(texto);
-    return correspondeBusca && (filtroStatus === "Todos" || ap.status === filtroStatus);
+    return (!piso||ap.andar===piso)&&(!torre||ap.bloco===torre)&&correspondeBusca && (filtroStatus === "Todos" || ap.status === filtroStatus);
+  }).sort((a,b)=>{
+    const num=comparar(a.numero,b.numero);
+    const floor=Number(a.andar)-Number(b.andar);
+    return ({asc:num,desc:-num,up:floor||num,down:-floor||-num,block:comparar(a.bloco,b.bloco)||floor||num})[ordem]??0;
   });
 
   function validarApartamento() {
@@ -160,6 +166,11 @@ function Apartamentos() {
       <div className="ic-gestao-searchbar">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por bloco, número, andar ou morador..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>
         <select aria-label="Situação" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)}><option value="Todos">Todas as situações</option>{Object.keys(statusBack).map(t=><option key={t}>{t}</option>)}</select>
+      </div>
+      <div className="ic-gestao-searchbar" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,175px),1fr))",gap:12}}>
+        <select style={{width:"100%",minWidth:0}} aria-label="Ordenar unidades" value={ordem} onChange={e=>setOrdem(e.target.value)}><option value="original">Ordem padrão</option><option value="asc">Menor número primeiro</option><option value="desc">Maior número primeiro</option><option value="up">Andar crescente</option><option value="down">Andar decrescente</option><option value="block">Bloco e andar</option></select>
+        <select style={{width:"100%",minWidth:0}} aria-label="Andar" value={piso} onChange={e=>setPiso(e.target.value)}><option value="">Todos os andares</option>{[...new Set(apartamentos.map(a=>a.andar).filter(Boolean))].sort((a,b)=>Number(a)-Number(b)).map(a=><option key={a} value={a}>Andar {a}</option>)}</select>
+        <select style={{width:"100%",minWidth:0}} aria-label="Bloco" value={torre} onChange={e=>setTorre(e.target.value)}><option value="">Todos os blocos</option>{[...new Set(apartamentos.map(a=>a.bloco).filter(Boolean))].sort(comparar).map(b=><option key={b}>{b}</option>)}</select>
       </div>
       <section className="ic-gestao-list">
         <h2 className="ic-pkg-section-title"><FiHome/> Unidades cadastradas</h2>

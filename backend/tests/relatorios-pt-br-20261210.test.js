@@ -47,7 +47,11 @@ test("motivos de encerramento de sessão e ações passadas por variável têm t
     ...[...codigo.matchAll(/\baudit\(\s*\w+\s*,\s*"([A-Z][A-Z0-9_]+)"/g)].map((m) => m[1]),
     ...[...codigo.matchAll(/\baction\s*===\s*"([A-Z][A-Z0-9_]+)"/g)].map((m) => m[1]),
   ].filter(Boolean));
-  for (const esperado of ["SESSION_POLICY_UPGRADE", "IDLE_TIMEOUT", "ABSOLUTE_EXPIRY", "PASSWORD_RESET_CONFIRMED"]) assert.ok(codigos.has(esperado), `a varredura deveria achar ${esperado}`);
+  // A T026 deixou de emitir IDLE_TIMEOUT. Registros anteriores continuam traduzidos.
+  assert.equal(ROTULOS.IDLE_TIMEOUT,"Encerrada por inatividade");
+  assert.ok(values.IDLE_TIMEOUT && portugues(values.IDLE_TIMEOUT));
+  assert.doesNotMatch(fs.readFileSync(path.join(raiz,"src/utils/sessionIdle.js"),"utf8"), /"IDLE_TIMEOUT"/);
+  for (const esperado of ["SESSION_POLICY_UPGRADE", "ABSOLUTE_EXPIRY", "PASSWORD_RESET_CONFIRMED"]) assert.ok(codigos.has(esperado), `a varredura deveria achar ${esperado}`);
   const faltando = [...codigos].filter((v) => !values[v]);
   assert.deepEqual(faltando, [], `Sem tradução: ${faltando.join(", ")}`);
 });

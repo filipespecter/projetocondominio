@@ -6,7 +6,7 @@ import { notify } from "../GlobalDialogs.jsx";
 import PredioVisual from "./PredioVisual.jsx";
 import {
   respostasPadrao, nomesDosBlocos, montarEstruturaDasRespostas, reconciliarComExistentes,
-  unidadesDaEstrutura, chaveUnidade, adicionarUnidades, removerUnidade, SEM_BLOCO,
+  unidadesDaEstrutura, chaveUnidade, SEM_BLOCO,
 } from "../../utils/estruturaAndares.js";
 import "./assistenteEstrutura.css";
 
@@ -33,19 +33,19 @@ function SimNao({ valor, onChange, nome }) {
  * Monta blocos/andares/apartamentos a partir das respostas, mostra o desenho para conferir
  * e, ao confirmar, salva a estrutura e cria os apartamentos automaticamente.
  */
-export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjustarManual }) {
+export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSalvo, onAjustarManual }) {
   const existentes = useMemo(() => dados?.existingUnits ?? [], [dados]);
   const [r, setR] = useState(() => {
-    const salvo = dados?.structure?.assistant;
+    const salvo = modoInicial==="draft"?dados.draft.assistant:modoInicial?null:dados?.structure?.assistant;
     const base = respostasPadrao();
     return salvo ? { ...base, ...salvo, blocos: { ...base.blocos, ...(salvo.blocos || {}) }, padrao: { ...base.padrao, ...(salvo.padrao || {}) }, porBloco: salvo.porBloco || {} } : base;
   });
   const [etapa, setEtapa] = useState(1);
   const [erro, setErro] = useState("");
   const [final, setFinal] = useState(null);
-  const [removiveis, setRemoviveis] = useState([]);
+  const [preservadas, setPreservadas] = useState([]);
   const [mantidosComDados, setMantidosComDados] = useState([]);
-  const [manterVazios, setManterVazios] = useState(false);
+
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -81,25 +81,11 @@ export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjusta
     if (atual === "padrao") {
       const m = montarEstruturaDasRespostas(r);
       if (m.erro) return setErro(m.erro);
-      const rec = reconciliarComExistentes(m, existentes, { manterVazios: false });
+      const rec = reconciliarComExistentes(m, existentes, { manterVazios: true });
       if (rec.erro) return setErro(rec.erro);
-      setFinal(rec.estrutura); setRemoviveis(rec.remover); setMantidosComDados(rec.mantidosComDados); setManterVazios(false);
+      setFinal(rec.estrutura); setPreservadas(rec.mantidosVazios); setMantidosComDados(rec.mantidosComDados);
     }
     setEtapa((e) => Math.min(e + 1, etapas.length));
-  }
-
-  function alternarManterVazios(v) {
-    setManterVazios(v);
-    if (!final) return;
-    if (v) {
-      const res = adicionarUnidades(final, removiveis.filter((u) => !unidadesDaEstrutura(final).some((x) => chaveUnidade(x.block, x.number) === chaveUnidade(final.hasBlocks ? u.block : SEM_BLOCO, u.number))).map((u) => ({ ...u, floor: u.floor ?? 0 })));
-      if (res.erro) return setErro(res.erro);
-      setFinal(res.estrutura);
-    } else {
-      let e = final;
-      for (const u of removiveis) e = removerUnidade(e, final.hasBlocks ? u.block : SEM_BLOCO, u.number);
-      setFinal(e);
-    }
   }
 
   const resumo = useMemo(() => {
@@ -112,12 +98,23 @@ export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjusta
     return { total: naFinal.size, criar, remover, manter: existentes.length - remover.length };
   }, [final, existentes]);
 
+  async function adiar(){
+    const m=montarEstruturaDasRespostas(r);
+    if(m.erro)return setErro(m.erro);
+    setSalvando(true);
+    try{
+     const result=await api.put("/v1/apartments/structure/draft",{hasBlocks:m.hasBlocks,blocks:m.blocks,mode:"ASSISTANT",assistant:r,generate:false});
+     notify("Rascunho salvo. Numere as unidades antes de ativá-las.","success");
+     onSalvo(result.data);
+    }catch(e){setErro(e.message)}finally{setSalvando(false)}
+  }
   async function confirmar() {
     if (salvando || !final) return;
+    if (resumo.remover.length) return setErro("Preserve as unidades existentes.");
     if (!resumo.total) return setErro("A estrutura ficou sem nenhum apartamento.");
     setSalvando(true); setErro("");
     try {
-      const payload = { hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: resumo.remover.length > 0, mode: "ASSISTANT", assistant: r };
+      const payload = { hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: false, mode: "ASSISTANT", assistant: r };
       const res = await api.put("/v1/apartments/structure", payload);
       const s = res.data?.summary;
       notify(`Estrutura salva: ${s?.created ?? resumo.criar.length} apartamento(s) criado(s)${s?.restored ? `, ${s.restored} reativado(s)` : ""}${s?.removed ? `, ${s.removed} removido(s)` : ""}.`, "success");
@@ -182,11 +179,16 @@ export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjusta
                     <Campo rotulo={comBlocos && !r.mesmoPadrao ? "Apartamentos por andar (padrão)" : "Quantos apartamentos por andar?"}><input type="number" min="1" max="99" value={r.padrao.aptosPorAndar} onChange={(e) => setPadrao("aptosPorAndar", e.target.value)} /></Campo>
                   </>
                 )}
+                <Campo rotulo="Numeração"><select value={r.padrao.sequencia||"auto"} onChange={e=>setPadrao("sequencia",e.target.value)}><option value="auto">Automática por andar</option><option value="livre">Personalizar sequência</option></select></Campo>
+                {r.padrao.sequencia==="livre"?<>
+                <Campo rotulo="Primeiro número"><input type="number" min="0" value={r.padrao.primeiro??1} onChange={e=>setPadrao("primeiro",e.target.value)}/></Campo>
+                <Campo rotulo="Incremento"><input type="number" min="1" value={r.padrao.passo??1} onChange={e=>setPadrao("passo",e.target.value)}/></Campo>
+                <Campo rotulo="Salto por andar" ajuda="0 continua a sequência. 100 inicia em 101, 201… se o primeiro for 101."><input type="number" min="0" value={r.padrao.salto??0} onChange={e=>setPadrao("salto",e.target.value)}/></Campo></>:
                 <Campo rotulo="A numeração começa em">
                   <select value={r.padrao.inicio} onChange={(e) => setPadrao("inicio", Number(e.target.value))}>
                     {casas ? <><option value={1}>1 (casas 1, 2, 3…)</option><option value={0}>0 (casas 0, 1, 2…)</option></> : <><option value={1}>01 (101, 102…)</option><option value={0}>00 (100, 101…)</option></>}
                   </select>
-                </Campo>
+                </Campo>}
               </div>
               {!casas && <div className="ic-assist-linha"><span>O térreo tem apartamentos?</span><SimNao nome="Térreo" valor={r.padrao.terreo} onChange={(v) => setPadrao("terreo", v)} /></div>}
               {comBlocos && <div className="ic-assist-linha"><span>Colocar o nome {casas ? "da quadra" : "do bloco"} no número? (ex.: {casas ? "A1, A2" : "A101, A102"})</span><SimNao nome="Nome no número" valor={r.padrao.letraNoNumero} onChange={(v) => setPadrao("letraNoNumero", v)} /></div>}
@@ -219,12 +221,8 @@ export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjusta
                 <div className={resumo.remover.length ? "is-vermelho" : ""}><strong>{resumo.remover.length}</strong><span>vazios serão removidos</span></div>
               </div>
               {mantidosComDados.length > 0 && <p className="ic-assist-aviso"><AlertTriangle size={16} /><span>{mantidosComDados.length === 1 ? "Este apartamento já tem" : "Estes apartamentos já têm"} moradores ou registros e não {mantidosComDados.length === 1 ? "estava" : "estavam"} no padrão. {mantidosComDados.length === 1 ? "Ele foi mantido" : "Foram mantidos"} na estrutura: <b>{fmt(mantidosComDados)}</b>.</span></p>}
-              {removiveis.length > 0 && (
-                <div className="ic-assist-remover">
-                  {!manterVazios && resumo.remover.length > 0 && <p><b>Serão removidos (estão vazios, sem moradores nem registros):</b> {fmt(resumo.remover)}</p>}
-                  <label className="ic-assist-check"><input type="checkbox" checked={manterVazios} onChange={(e) => alternarManterVazios(e.target.checked)} /> Manter também os apartamentos vazios que não estão no novo padrão ({removiveis.length})</label>
-                </div>
-              )}
+              {preservadas.length>0&&<p className="ic-assist-aviso">Unidades existentes fora do novo padrão serão mantidas: {fmt(preservadas)}.</p>}
+              {resumo.remover.length>0&&<p role="alert">Restaure as unidades existentes antes de salvar: {fmt(resumo.remover)}.</p>}
               <p className="ic-assist-dica"><PencilLine size={15} /><span>Clique em um {casas ? "número" : "apartamento"} para renomear ou remover. Use o botão <b>+</b> para incluir mais um{casas ? "" : " no andar"}.</span></p>
               <PredioVisual estrutura={final} existentes={existentes} editavel casas={casas} onChange={(e) => { setFinal(e); setErro(""); }} />
             </>
@@ -234,11 +232,12 @@ export default function AssistenteEstrutura({ dados, onFechar, onSalvo, onAjusta
 
         <footer className="ic-assist-rodape">
           {etapa > 1 ? <button type="button" className="ic-assist-secundario" disabled={salvando} onClick={() => { setErro(""); setEtapa(etapa - 1); }}><ChevronLeft size={16} /> {atual === "conferir" ? "Voltar às perguntas" : "Voltar"}</button> : <span />}
-          <div className="ic-assist-rodape-direita">
-            {atual === "conferir" && <button type="button" className="ic-assist-secundario" disabled={salvando} onClick={() => onAjustarManual({ estrutura: final, removeEmpty: (resumo?.remover.length ?? 0) > 0, assistant: r })}><PencilLine size={16} /> Ajustar no formulário</button>}
+          <div className="ic-assist-rodape-direita" style={{flexWrap:"wrap"}}>
+          {atual==="padrao"&&<button type="button" disabled={salvando} className="ic-assist-secundario" onClick={adiar}>Numerar depois · salvar rascunho</button>}
+            {atual === "conferir" && <button type="button" className="ic-assist-secundario" disabled={salvando} onClick={() => onAjustarManual({ estrutura: final, removeEmpty: false, assistant: r })}><PencilLine size={16} /> Digitar números manualmente</button>}
             {atual !== "conferir"
-              ? <button type="button" className="ic-assist-primario" onClick={avancar}>Continuar <ChevronRight size={16} /></button>
-              : <button type="button" className="ic-assist-primario" disabled={salvando || !resumo?.total} onClick={confirmar}><Check size={16} /> {salvando ? "Salvando…" : resumo.criar.length ? `Confirmar e criar ${resumo.criar.length} ${casas ? (resumo.criar.length === 1 ? "casa" : "casas") : (resumo.criar.length === 1 ? "apartamento" : "apartamentos")}` : "Confirmar e salvar estrutura"}</button>}
+              ? <button type="button" className="ic-assist-primario" disabled={salvando} onClick={avancar}>Continuar <ChevronRight size={16} /></button>
+              : <button type="button" className="ic-assist-primario" disabled={salvando || !resumo?.total || !!resumo.remover.length} onClick={confirmar}><Check size={16} /> {salvando ? "Salvando…" : resumo.criar.length ? `Confirmar e criar ${resumo.criar.length} ${casas ? (resumo.criar.length === 1 ? "casa" : "casas") : (resumo.criar.length === 1 ? "apartamento" : "apartamentos")}` : "Confirmar e salvar estrutura"}</button>}
           </div>
         </footer>
       </section>
