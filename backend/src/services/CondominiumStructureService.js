@@ -176,6 +176,31 @@ export async function undoStructure(user,db=prisma){
  return {...(await readStructure(user,db)),summary};
 }
 
+/**
+ * Limpa a configuração da estrutura salva (blocos, andares e numeração previstos) quando ainda
+ * não há nenhum apartamento cadastrado. Nada é apagado de apartamentos; o "Desfazer" traz a
+ * configuração de volta.
+ */
+export async function clearStructure(user,db=prisma){
+ if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode limpar a estrutura.",403);
+ const id=user.condominiumId;
+ await db.$transaction(async tx=>{
+  await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
+  const condo=await tx.condominium.findUnique({where:{id},select:{settings:true}});
+  const settings={...(condo?.settings||{})};
+  if(!settings.structure&&!settings.unitDraft)throw new ApiError("Não há estrutura salva para limpar.",409);
+  const registered=await tx.apartment.count({where:{condominiumId:id,deletedAt:null}});
+  if(registered)throw new ApiError(`Há ${registered} apartamento(s) cadastrado(s). A estrutura só pode ser limpa quando não houver apartamentos; ajuste a numeração pelo editor ou exclua as unidades vazias pela lista de Apartamentos.`,409);
+  const previousStructure=settings.structure||null;
+  delete settings.structure;
+  settings.unitDraft=null;
+  settings.structureLastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:"CLEAR",previousStructure,createdIds:[],removedIds:[]};
+  await tx.condominium.update({where:{id},data:{settings}});
+  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva limpa${previousStructure?` (${previousStructure.total??0} unidades previstas)`:""}; nenhum apartamento cadastrado foi alterado.`}});
+ });
+ return readStructure(user,db);
+}
+
 export async function validateStructureUnit(condominiumId,unit,db=prisma){
  const c=await db.condominium.findUnique({where:{id:condominiumId},select:{settings:true}});const structure=c?.settings?.structure;if(!structure)throw new ApiError("Configure primeiro a estrutura do condomínio em Apartamentos.",409);
  if(!structure.blocks.some(b=>(structure.hasBlocks?b.name:"Sem bloco").toLowerCase()===String(unit.block).trim().toLowerCase()&&b.floors.some(f=>f.floor===Number(unit.floor)&&f.numbers.some(n=>n.toLowerCase()===String(unit.number).trim().toLowerCase()))))throw new ApiError("A unidade precisa pertencer à estrutura configurada. Confira bloco, andar e número.",422);

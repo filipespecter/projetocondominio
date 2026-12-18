@@ -583,6 +583,15 @@ function ReservasMorador() {
             ))}
           </select>
 
+          {(() => {
+            const escolhida = opcoesAreas.find((item) => item.id === area);
+            return escolhida?.description ? (
+              <p style={{ ...styles.formHint, whiteSpace: "pre-line" }}>
+                <strong>Itens e observações:</strong> {escolhida.description}
+              </p>
+            ) : null;
+          })()}
+
           {opcoesAreas.length === 0 && (
             <p style={styles.formHint}>
               Nenhuma área comum disponível no momento.

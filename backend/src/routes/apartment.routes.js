@@ -1,5 +1,5 @@
 import {requireTrustedOrigin} from "../middlewares/securityMiddleware.js";
-import {saveUnitDraft,readStructure,saveStructure,undoStructure} from "../services/CondominiumStructureService.js";
+import {saveUnitDraft,readStructure,saveStructure,undoStructure, clearStructure} from "../services/CondominiumStructureService.js";
 import ApartmentContactService from "../services/ApartmentContactService.js";
 import { Router } from "express";
 
@@ -49,6 +49,7 @@ const operationalReadRoles =
 apartmentRoutes.get("/structure",administrativeRoles,async(req,res,next)=>{try{res.json({success:true,data:await readStructure(req.user)});}catch(e){next(e);}});
 apartmentRoutes.put("/structure/draft",administrativeRoles,requireTrustedOrigin,async(req,res,next)=>{try{res.json({success:true,data:await saveUnitDraft(req.user,req.body)});}catch(e){next(e);}});
 apartmentRoutes.put("/structure",administrativeRoles,requireTrustedOrigin,async(req,res,next)=>{try{res.json({success:true,data:await saveStructure(req.user,req.body)});}catch(e){next(e);}});
+apartmentRoutes.delete("/structure",administrativeRoles,requireTrustedOrigin,async(req,res,next)=>{try{res.json({success:true,data:await clearStructure(req.user)});}catch(e){next(e);}});
 apartmentRoutes.post("/structure/undo",administrativeRoles,requireTrustedOrigin,async(req,res,next)=>{try{res.json({success:true,data:await undoStructure(req.user)});}catch(e){next(e);}});
 /**
  * GET /api/v1/apartments/statistics
