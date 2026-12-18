@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Building, Building2, Home, ChevronLeft, ChevronRight, X, Check, AlertTriangle, PencilLine } from "lucide-react";
 import api from "../../Services/api.js";
-import { notify } from "../GlobalDialogs.jsx";
+import { notify, confirmDialog } from "../GlobalDialogs.jsx";
 import PredioVisual from "./PredioVisual.jsx";
 import {
   respostasPadrao, nomesDosBlocos, montarEstruturaDasRespostas, reconciliarComExistentes,
@@ -81,7 +81,9 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
     if (atual === "padrao") {
       const m = montarEstruturaDasRespostas(r);
       if (m.erro) return setErro(m.erro);
-      const rec = reconciliarComExistentes(m, existentes, { manterVazios: true });
+      // Refazer/editar: apartamentos VAZIOS fora das novas respostas saem (ex.: 5 blocos → 4).
+      // Os que têm moradores ou registros continuam na estrutura.
+      const rec = reconciliarComExistentes(m, existentes, { manterVazios: false });
       if (rec.erro) return setErro(rec.erro);
       setFinal(rec.estrutura); setPreservadas(rec.mantidosVazios); setMantidosComDados(rec.mantidosComDados);
     }
@@ -91,7 +93,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
   const resumo = useMemo(() => {
     if (!final) return null;
     const naFinal = new Set(unidadesDaEstrutura(final).map((u) => chaveUnidade(u.block, u.number)));
-    const chaveEx = (e) => chaveUnidade(final.hasBlocks ? e.block : SEM_BLOCO, e.number);
+    const chaveEx = (e) => (final.hasBlocks ? chaveUnidade(e.block, e.number) : e.block && e.block !== SEM_BLOCO ? `fora-de-bloco|${e.block}|${e.number}` : chaveUnidade(SEM_BLOCO, e.number));
     const existentesSet = new Set(existentes.map(chaveEx));
     const criar = unidadesDaEstrutura(final).filter((u) => !existentesSet.has(chaveUnidade(u.block, u.number)));
     const remover = existentes.filter((e) => !naFinal.has(chaveEx(e)));
@@ -110,11 +112,12 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
   }
   async function confirmar() {
     if (salvando || !final) return;
-    if (resumo.remover.length) return setErro("Preserve as unidades existentes.");
+    if (resumo.remover.some((e) => e.hasData)) return setErro(`Com moradores ou registros, precisam ficar na estrutura: ${fmt(resumo.remover.filter((e) => e.hasData))}.`);
     if (!resumo.total) return setErro("A estrutura ficou sem nenhum apartamento.");
+    if (resumo.remover.length && !(await confirmDialog(`Salvar a nova estrutura e excluir ${resumo.remover.length} ${casas ? "casa(s)" : "apartamento(s)"} vazio(s) que não fazem mais parte dela (${fmt(resumo.remover)})? Dá para desfazer depois.`, { title: "Excluir unidades vazias", confirmText: "Salvar e excluir", cancelText: "Voltar" }))) return;
     setSalvando(true); setErro("");
     try {
-      const payload = { hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: false, mode: "ASSISTANT", assistant: r };
+      const payload = { hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: resumo.remover.length > 0, mode: "ASSISTANT", assistant: r };
       const res = await api.put("/v1/apartments/structure", payload);
       const s = res.data?.summary;
       notify(`Estrutura salva: ${s?.created ?? resumo.criar.length} apartamento(s) criado(s)${s?.restored ? `, ${s.restored} reativado(s)` : ""}${s?.removed ? `, ${s.removed} removido(s)` : ""}.`, "success");
@@ -222,7 +225,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
               </div>
               {mantidosComDados.length > 0 && <p className="ic-assist-aviso"><AlertTriangle size={16} /><span>{mantidosComDados.length === 1 ? "Este apartamento já tem" : "Estes apartamentos já têm"} moradores ou registros e não {mantidosComDados.length === 1 ? "estava" : "estavam"} no padrão. {mantidosComDados.length === 1 ? "Ele foi mantido" : "Foram mantidos"} na estrutura: <b>{fmt(mantidosComDados)}</b>.</span></p>}
               {preservadas.length>0&&<p className="ic-assist-aviso">Unidades existentes fora do novo padrão serão mantidas: {fmt(preservadas)}.</p>}
-              {resumo.remover.length>0&&<p role="alert">Restaure as unidades existentes antes de salvar: {fmt(resumo.remover)}.</p>}
+              {resumo.remover.length>0&&<p className="ic-assist-aviso" role="status"><AlertTriangle size={16} /><span>{resumo.remover.length} {casas ? "casa(s) vazia(s)" : "apartamento(s) vazio(s)"} fora da nova estrutura {resumo.remover.length===1?"será excluído":"serão excluídos"} ao salvar: {fmt(resumo.remover)}. Unidades com moradores ou registros nunca são excluídas. Dá para desfazer depois.</span></p>}
               <p className="ic-assist-dica"><PencilLine size={15} /><span>Clique em um {casas ? "número" : "apartamento"} para renomear ou remover. Use o botão <b>+</b> para incluir mais um{casas ? "" : " no andar"}.</span></p>
               <PredioVisual estrutura={final} existentes={existentes} editavel casas={casas} onChange={(e) => { setFinal(e); setErro(""); }} />
             </>
@@ -237,7 +240,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
             {atual === "conferir" && <button type="button" className="ic-assist-secundario" disabled={salvando} onClick={() => onAjustarManual({ estrutura: final, removeEmpty: false, assistant: r })}><PencilLine size={16} /> Digitar números manualmente</button>}
             {atual !== "conferir"
               ? <button type="button" className="ic-assist-primario" disabled={salvando} onClick={avancar}>Continuar <ChevronRight size={16} /></button>
-              : <button type="button" className="ic-assist-primario" disabled={salvando || !resumo?.total || !!resumo.remover.length} onClick={confirmar}><Check size={16} /> {salvando ? "Salvando…" : resumo.criar.length ? `Confirmar e criar ${resumo.criar.length} ${casas ? (resumo.criar.length === 1 ? "casa" : "casas") : (resumo.criar.length === 1 ? "apartamento" : "apartamentos")}` : "Confirmar e salvar estrutura"}</button>}
+              : <button type="button" className="ic-assist-primario" disabled={salvando || !resumo?.total || resumo.remover.some((e) => e.hasData)} onClick={confirmar}><Check size={16} /> {salvando ? "Salvando…" : resumo.criar.length ? `Confirmar e criar ${resumo.criar.length} ${casas ? (resumo.criar.length === 1 ? "casa" : "casas") : (resumo.criar.length === 1 ? "apartamento" : "apartamentos")}` : "Confirmar e salvar estrutura"}</button>}
           </div>
         </footer>
       </section>

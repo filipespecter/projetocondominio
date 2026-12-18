@@ -62,7 +62,9 @@ test("conferência mantém apartamentos com dados, remove vazios e respeita o an
   assert.equal(sit.get("a|101"), "com-dados"); assert.equal(sit.get("a|102"), "nova");
   assert.deepEqual(reconciliarComExistentes(e, existentes, { manterVazios: true }).remover, []);
   const semBlocos = montarEstruturaDasRespostas(R());
-  assert.match(reconciliarComExistentes(semBlocos, [{ block: "A", number: "101", floor: 1, hasData: false }]).erro, /Vários prédios ou blocos/);
+  // Desde 18/12/2026: bloco só com unidades vazias pode sair; com moradores ou registros, não.
+  assert.match(reconciliarComExistentes(semBlocos, [{ block: "A", number: "101", floor: 1, hasData: true }]).erro, /Vários prédios ou blocos/);
+  assert.deepEqual(reconciliarComExistentes(semBlocos, [{ block: "A", number: "101", floor: 1, hasData: false }]).remover.map((u) => u.number), ["101"]);
 });
 
 test("edição no desenho: renomear, remover, +1 no andar, + andar e adição rápida", () => {

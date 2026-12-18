@@ -36,7 +36,8 @@ test("pré-cadastro: números informados pelo síndico, aviso para continuar e n
   assert.match(a, /Estou ciente/);
   assert.doesNotMatch(a, /serão removidos/);
   const m = ler("src/components/CondominiumStructure.jsx");
-  assert.match(m, /removeEmpty:false/);
+  // Desde 18/12/2026: o editor manual pode excluir apartamentos VAZIOS que ficaram fora, só com confirmação.
+  assert.match(m, /removeEmpty:excluirVazios/);
   assert.doesNotMatch(m, /Remover apartamentos vazios que saírem da estrutura/);
 });
 
