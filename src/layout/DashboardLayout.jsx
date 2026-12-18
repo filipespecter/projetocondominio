@@ -355,6 +355,7 @@ function DashboardLayout() {
               }
             />
 
+            <MenuItem to="/dashboard/livro-plantao" active={itemAtivo("/dashboard/livro-plantao")} icon={<FiFileText />} label="Livro de ocorrências" />
             <MenuItem
               to="/dashboard/documentos"
               active={itemAtivo("/dashboard/documentos")}

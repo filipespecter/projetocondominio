@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { idleMinutes, sessionDeadline, enforceIdle } from "../src/utils/sessionIdle.js";
+import { sessionDeadline, enforceIdle } from "../src/utils/sessionIdle.js";
 import { mean, median, percentage, variation, secondsBetween, period } from "../src/utils/indicatorMath.js";
 import { handoverSchema, handoverActor, acknowledgeHandover, writeHandover } from "../src/services/HandoverService.js";
 import { globalSearch } from "../src/services/GlobalSearchService.js";
@@ -9,7 +9,7 @@ const user = {
   condominiumId: "22222222-2222-4222-8222-222222222222",
   role: "DOORMAN"
 };
-test("sessão expira com 30 minutos sem interação; refresh não conta", async () => {
+test("inatividade não encerra a sessão e credencial expirada permanece bloqueada", async () => {
   const session = {
     id: "s",
     createdAt: new Date("2026-10-20T12:00Z"),
@@ -27,18 +27,20 @@ test("sessão expira com 30 minutos sem interação; refresh não conta", async 
   };
   assert.equal(sessionDeadline(session, {
     idleTimeoutMinutes: 30
-  }), Date.parse("2026-10-20T12:30Z"));
+  }), Date.parse("2026-10-27T12:00Z"));
   await enforceIdle(session, {
     idleTimeoutMinutes: 30
   }, db, new Date("2026-10-20T12:29Z"));
+  for (const idleTimeoutMinutes of [15, 30, 45, 60]) {
+    await enforceIdle(session, { idleTimeoutMinutes }, db, new Date("2026-10-26T12:30Z"));
+  }
   assert.equal(update, undefined);
   await assert.rejects(enforceIdle(session, {
     idleTimeoutMinutes: 30
-  }, db, new Date("2026-10-20T12:30Z")), e => e.statusCode === 401 && e.details.code === "IDLE_TIMEOUT");
-  assert.equal(update.data.revokeReason, "IDLE_TIMEOUT");
+  }, db, new Date("2026-10-27T12:00Z")), e => e.statusCode === 401 && e.details.code === "ABSOLUTE_EXPIRY");
+  assert.equal(update.data.revokeReason, "ABSOLUTE_EXPIRY");
 });
 test("prazo absoluto não é ampliado pela interação", () => {
-  assert.equal(idleMinutes(999), 30);
   const session = {
     expiresAt: new Date("2026-10-20T13:00Z"),
     lastInteractionAt: new Date("2026-10-20T12:59Z")

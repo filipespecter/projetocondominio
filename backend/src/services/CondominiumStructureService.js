@@ -58,6 +58,10 @@ export async function apartmentsWithData(ids,db=prisma){
  const rows=await db.apartment.findMany({where:{id:{in:ids}},select:{id:true,status:true,notes:true,_count:{select:{residents:true,visitors:true,packages:true,reservations:true,notices:true,occurrences:true,providerAccesses:true,privateServiceRequests:true,assemblyRecords:true}}}});
  const used=new Set(rows.filter(r=>(r.status&&r.status!=="UNKNOWN")||String(r.notes??"").trim()||Object.values(r._count??{}).some(n=>n>0)).map(r=>r.id));
  if(db.apartmentContact?.groupBy){const contacts=await db.apartmentContact.groupBy({by:["apartmentId"],where:{apartmentId:{in:ids}},_count:{_all:true}});for(const c of contacts)if(c._count?._all>0)used.add(c.apartmentId);}
+ if(db.condominiumDocument?.findMany){
+  const links=await db.condominiumDocument.findMany({where:{apartmentId:{in:ids},deletedAt:null},select:{apartmentId:true}});
+  for(const link of links)used.add(link.apartmentId);
+ }
  return used;
 }
 
@@ -71,7 +75,21 @@ export async function readStructure(user,db=prisma){
  const c=await db.condominium.findUnique({where:{id:user.condominiumId},select:{settings:true}});const apartments=await db.apartment.findMany({where:{condominiumId:user.condominiumId,deletedAt:null},select:{id:true,block:true,number:true,floor:true,status:true}});
  const used=user.role==="CONDOMINIUM_ADMIN"&&apartments.length&&db.apartment.findMany?await apartmentsWithData(apartments.map(a=>a.id).filter(Boolean),db).catch(()=>new Set()):new Set();
  const structure=c?.settings?.structure || null;
- return {structure,existingUnits:apartments.map(({id,block,number,floor})=>({block,number,floor,hasData:id?used.has(id):true})),metrics:structureMetrics(structure,apartments),lastChange:lastChangeSummary(c?.settings?.structureLastChange)};
+ return {structure,draft:c?.settings?.unitDraft??null,existingUnits:apartments.map(({id,block,number,floor})=>({block,number,floor,hasData:id?used.has(id):true})),metrics:structureMetrics(structure,apartments),lastChange:lastChangeSummary(c?.settings?.structureLastChange)};
+}
+
+export async function saveUnitDraft(user, input, db=prisma) {
+ if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode configurar a estrutura.",403);
+ const data=validateStructure(input);
+ if (!data.assistant || data.mode!=="ASSISTANT") throw new ApiError("Rascunho inválido.",422);
+ const id=user.condominiumId;
+ await db.$transaction(async tx=>{
+   await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
+   const {settings}=await tx.condominium.findUnique({where:{id},select:{settings:true}});
+   const unitDraft={assistant:data.assistant,total:data.total,updatedAt:new Date().toISOString()};
+   await tx.condominium.update({where:{id},data:{settings:{...settings,unitDraft}}});
+ });
+ return readStructure(user,db);
 }
 
 export async function saveStructure(user,input,db=prisma){
@@ -121,7 +139,7 @@ export async function saveStructure(user,input,db=prisma){
  const assistant=data.assistant??previousStructure?.assistant??null;
  const structure={hasBlocks:data.hasBlocks,blocks:data.blocks,total:data.total,updatedAt:new Date().toISOString(),...(assistant?{assistant}:{})};
  const lastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:data.mode,previousStructure,createdIds,removedIds};
- await tx.condominium.update({where:{id},data:{settings:{...(condo?.settings||{}),structure,structureLastChange:lastChange}}});
+ await tx.condominium.update({where:{id},data:{settings:{...(condo?.settings||{}),structure,...(data.mode==="ASSISTANT"?{unitDraft:null}:{}),structureLastChange:lastChange}}});
  summary={created:createdIds.length-restored,restored,removed:removedIds.length};
  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva por ${MODE_LABEL[data.mode]}: ${data.total} unidades; ${createdIds.length} apartamento(s) criado(s)${restored?` (${restored} reativado(s))`:""}; ${removedIds.length} apartamento(s) vazio(s) removido(s).`}});
  });
@@ -156,6 +174,31 @@ export async function undoStructure(user,db=prisma){
   await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Última configuração da estrutura desfeita: ${created.length} apartamento(s) criado(s) removido(s); ${removedIds.length} apartamento(s) devolvido(s).`}});
  });
  return {...(await readStructure(user,db)),summary};
+}
+
+/**
+ * Limpa a configuração da estrutura salva (blocos, andares e numeração previstos) quando ainda
+ * não há nenhum apartamento cadastrado. Nada é apagado de apartamentos; o "Desfazer" traz a
+ * configuração de volta.
+ */
+export async function clearStructure(user,db=prisma){
+ if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode limpar a estrutura.",403);
+ const id=user.condominiumId;
+ await db.$transaction(async tx=>{
+  await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
+  const condo=await tx.condominium.findUnique({where:{id},select:{settings:true}});
+  const settings={...(condo?.settings||{})};
+  if(!settings.structure&&!settings.unitDraft)throw new ApiError("Não há estrutura salva para limpar.",409);
+  const registered=await tx.apartment.count({where:{condominiumId:id,deletedAt:null}});
+  if(registered)throw new ApiError(`Há ${registered} apartamento(s) cadastrado(s). A estrutura só pode ser limpa quando não houver apartamentos; ajuste a numeração pelo editor ou exclua as unidades vazias pela lista de Apartamentos.`,409);
+  const previousStructure=settings.structure||null;
+  delete settings.structure;
+  settings.unitDraft=null;
+  settings.structureLastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:"CLEAR",previousStructure,createdIds:[],removedIds:[]};
+  await tx.condominium.update({where:{id},data:{settings}});
+  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva limpa${previousStructure?` (${previousStructure.total??0} unidades previstas)`:""}; nenhum apartamento cadastrado foi alterado.`}});
+ });
+ return readStructure(user,db);
 }
 
 export async function validateStructureUnit(condominiumId,unit,db=prisma){

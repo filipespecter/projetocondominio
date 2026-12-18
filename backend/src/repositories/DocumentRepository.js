@@ -43,6 +43,8 @@ class DocumentRepository extends BaseRepository {
       {
         condominiumId,
         uploadedByUserId,
+        apartmentId: data.apartmentId ?? null,
+        residentId: data.residentId ?? null,
         title: data.title,
         description: data.description ?? null,
         category: data.category,

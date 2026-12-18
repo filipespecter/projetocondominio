@@ -25,7 +25,7 @@ function ProtectedRoute({
   ] = useState("CHECKING");
 
   useEffect(() => {
-    let mounted = true;
+    let mounted = true, retry;
 
     async function validar() {
       try {
@@ -68,7 +68,12 @@ function ProtectedRoute({
         setStatus(
           "AUTHORIZED"
         );
-      } catch {
+      } catch (error) {
+        if (mounted && (error.status===0 || error.status===408 || error.status===429 || error.status>=500)) {
+          setStatus("RETRY");
+          retry=setTimeout(validar,10000);
+          return;
+        }
         if (!mounted) {
           return;
         }
@@ -85,11 +90,12 @@ function ProtectedRoute({
 
     return () => {
       mounted = false;
+      clearTimeout(retry);
     };
   }, [tipoPermitido]);
 
   if (
-    status === "CHECKING"
+    status === "CHECKING" || status === "RETRY"
   ) {
     return (
       <div
@@ -103,7 +109,7 @@ function ProtectedRoute({
           fontWeight: 700,
         }}
       >
-        Validando sessão...
+        {status==="RETRY"?"Conexão indisponível. Tentando reconectar…":"Validando sessão..."}
       </div>
     );
   }

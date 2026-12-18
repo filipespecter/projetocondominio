@@ -30,6 +30,7 @@ export default function CampoArquivo({
   arquivos = [],
   onChange,
   multiplo = false,
+  mesmaExtensao = false,
   maximo = multiplo ? LIMITE_ARQUIVOS : 1,
   aceita = ACEITA_DOCUMENTOS,
   tipos = "PDF, Word, Excel, texto ou imagem",
@@ -45,6 +46,12 @@ export default function CampoArquivo({
   const lista = Array.isArray(arquivos) ? arquivos.filter(Boolean) : arquivos ? [arquivos] : [];
 
   function adicionar(novos) {
+    if (mesmaExtensao) {
+      const lote = [...lista, ...novos];
+      if (lote.length > maximo) return setErro("Selecione até " + maximo + " arquivos.");
+      if (new Set(lote.map(a => extensao(a.name).toLowerCase())).size > 1)
+        return setErro("Escolha apenas arquivos da mesma extensão.");
+    }
     const problemas = [];
     const aceitos = [];
     for (const arquivo of novos) {
@@ -61,9 +68,19 @@ export default function CampoArquivo({
 
     let resultado;
     if (multiplo) {
-      const chave = (a) => `${a.name}|${a.size}`;
+      // Mesmo nome, tamanho e data de modificação = o mesmo arquivo escolhido de novo.
+      // Arquivos diferentes com o mesmo nome continuam entrando, e repetidos são avisados.
+      const chave = (a) => `${a.name}|${a.size}|${a.lastModified ?? ""}`;
       const existentes = new Set(lista.map(chave));
-      resultado = [...lista, ...aceitos.filter((a) => !existentes.has(chave(a)))];
+      const novosUnicos = [];
+      let repetidos = 0;
+      for (const a of aceitos) {
+        if (existentes.has(chave(a))) { repetidos += 1; continue; }
+        existentes.add(chave(a));
+        novosUnicos.push(a);
+      }
+      if (repetidos) problemas.push(`${repetidos} arquivo(s) repetido(s) não foram adicionados de novo.`);
+      resultado = [...lista, ...novosUnicos];
       if (resultado.length > maximo) {
         problemas.push(`Selecione no máximo ${maximo} arquivos.`);
         resultado = resultado.slice(0, maximo);

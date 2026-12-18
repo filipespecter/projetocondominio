@@ -8,7 +8,8 @@ import authApi from "../../Services/authApi.js";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { exportSheets, objectRows } from "../../utils/excelExport.js";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import PlatformResponsiveContainer from "./PlatformResponsiveContainer.jsx";
 import platformApi from "../../Services/platformApi.js";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { Trash2 } from "lucide-react";
@@ -692,7 +693,7 @@ function PlatformFinance() {
       <PlatformCard style={{ marginTop: 18 }}>
         <div style={styles.sectionHeader}><div><h3 style={styles.sectionTitle}>Evolução financeira</h3><p style={styles.help}>Recebimentos e valores em aberto nos últimos seis meses.</p></div></div>
         <div style={{ height: 280, marginTop: 12 }}>
-          <ResponsiveContainer width="100%" height="100%"><BarChart data={monthlyChart}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name"/><YAxis tickFormatter={(v)=>`R$${Math.round(v/100)}`}/><Tooltip formatter={(v)=>money(v)}/><Bar dataKey="recebido" name="Recebido" fill="var(--ic-primary-strong)" radius={[6,6,0,0]}/><Bar dataKey="pendente" name="Pendente" fill="var(--ic-primary-border)" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer>
+          <PlatformResponsiveContainer><BarChart data={monthlyChart}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name"/><YAxis tickFormatter={(v)=>`R$${Math.round(v/100)}`}/><Tooltip formatter={(v)=>money(v)}/><Bar dataKey="recebido" name="Recebido" fill="var(--ic-primary-strong)" radius={[6,6,0,0]}/><Bar dataKey="pendente" name="Pendente" fill="var(--ic-primary-border)" radius={[6,6,0,0]}/></BarChart></PlatformResponsiveContainer>
         </div>
       </PlatformCard>
 

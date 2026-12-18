@@ -35,6 +35,7 @@ import Reservas from "./pages/sindico/Reservas";
 import AreasComuns from "./pages/sindico/AreasComuns";
 import Avisos from "./pages/sindico/Avisos";
 import Relatorios from "./pages/sindico/Relatorios";
+import LivroPlantao from "./pages/sindico/LivroPlantao.jsx";
 import Suporte from "./pages/sindico/Suporte";
 import BIAnalytics from "./pages/sindico/BIAnalytics";
 import BIMonitor from "./pages/sindico/BIMonitor";
@@ -276,6 +277,7 @@ function App() {
           <Route path="areas-comuns" element={<AreasComuns />} />
           <Route path="avisos" element={<Avisos />} />
           <Route path="relatorios" element={<Relatorios />} />
+          <Route path="livro-plantao" element={<LivroPlantao />} />
           <Route path="suporte" element={<Suporte />} />
           <Route path="bi-analytics" element={<BIAnalytics />} />
           <Route path="bi-monitor" element={<BIMonitor />} />
@@ -314,6 +316,7 @@ function App() {
           <Route path="encomendas" element={<EncomendasPorteiro />} />
           <Route path="visitantes" element={<VisitantesPorteiro />} />
           <Route path="moradores" element={<MoradoresPorteiro />} />
+          <Route path="suporte" element={<Suporte />} />
           <Route path="ocorrencias" element={<OcorrenciasPorteiro />} />
           <Route path="documentos" element={<DocumentosCondominio />} />
           <Route path="assembleias" element={<Assembleias />} />

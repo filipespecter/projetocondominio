@@ -1,4 +1,4 @@
-import { FiGrid,FiPlus,FiCheckCircle,FiTool,FiSearch,FiUsers,FiClock,FiEdit2,FiCalendar,FiMoreHorizontal } from "react-icons/fi";
+import { FiGrid,FiPlus,FiCheckCircle,FiTool,FiSearch,FiUsers,FiClock,FiEdit2,FiCalendar,FiMoreHorizontal,FiList } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import "./GestaoVisual.css";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
@@ -17,6 +17,7 @@ function AreasComuns() {
     capacidade: "",
     horario: "",
     status: "Disponível",
+    description: "",
   };
 
   const [areas, setAreas] =
@@ -267,7 +268,7 @@ function AreasComuns() {
       name:
         novaArea.nome.trim(),
       description:
-        novaArea.description ??
+        String(novaArea.description ?? "").trim() ||
         null,
       capacity:
         novaArea.capacidade
@@ -409,6 +410,7 @@ function AreasComuns() {
           <div className="ic-pkg-unit-head"><span className="ic-pkg-icon"><FiGrid/></span><div><h3>{area.nome}</h3></div><span className="ic-pkg-tag" data-tone={area.status==="Disponível"?"green":area.status==="Manutenção"?"amber":undefined}>{area.status==="Manutenção"?"Em manutenção":area.status}</span></div>
           <div className="ic-area-line"><FiUsers/><div><strong>Capacidade</strong><span>{area.capacidade?`Até ${area.capacidade} pessoas`:"Não informada"}</span></div></div>
           <div className="ic-area-line"><FiClock/><div><strong>Horário de uso</strong><span>{area.horario||"Não informado"}</span></div></div>
+          {area.description&&<div className="ic-area-line"><FiList/><div><strong>Itens e observações</strong><span style={{whiteSpace:"pre-line",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden"}} title={area.description}>{area.description}</span></div></div>}
           <div className="ic-pkg-row-actions"><button type="button" className="ic-pkg-outline" onClick={()=>editarArea(area)}><FiEdit2/> Editar área</button><Link className="ic-pkg-primary" to={`/dashboard/reservas?area=${encodeURIComponent(area.id)}`}><FiCalendar/> Ver reservas</Link>
           <details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary><div>{area.status!=="Disponível"&&<button type="button" onClick={()=>alterarStatus(area.id,"Disponível")}>Liberar</button>}{area.status!=="Manutenção"&&<button type="button" onClick={()=>alterarStatus(area.id,"Manutenção")}>Manutenção</button>}<button type="button" onClick={()=>excluirArea(area.id)}>Excluir</button></div></details></div>
         </article>)}</div>
@@ -529,6 +531,29 @@ function AreasComuns() {
                     <option>Manutenção</option>
                   </select>
                 </div>
+              </div>
+
+              <div style={{ ...styles.formRow, marginTop: 14 }}>
+                <label style={styles.label} htmlFor="area-itens">
+                  Itens e observações da área
+                </label>
+                <textarea
+                  id="area-itens"
+                  rows={4}
+                  maxLength={1000}
+                  placeholder="Ex.: TV, 4 mesas, 20 cadeiras, copa com geladeira. Observações de uso."
+                  value={novaArea.description ?? ""}
+                  onChange={(e) =>
+                    setNovaArea({
+                      ...novaArea,
+                      description: e.target.value
+                    })
+                  }
+                  style={{ ...styles.input, minHeight: 96, resize: "vertical", fontFamily: "inherit" }}
+                />
+                <small style={{ color: "#64748b" }}>
+                  {String(novaArea.description ?? "").length}/1000 · Aparece no card da área.
+                </small>
               </div>
             </div>
 

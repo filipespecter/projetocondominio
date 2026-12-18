@@ -282,6 +282,23 @@ function DashboardPorteiroLayout() {
                 Documentos
               </span>
             </Link>
+            <Link
+              to="/dashboard/porteiro/suporte"
+              style={{
+                ...styles.menuItem,
+                ...(ativo("/dashboard/porteiro/suporte")
+                  ? styles.active
+                  : {})
+              }}
+            >
+              <span style={styles.menuIcon}>
+                <FiFileText />
+              </span>
+
+              <span>
+                Suporte da Central
+              </span>
+            </Link>
 
             <Link
               to="/dashboard/porteiro/assembleias"
