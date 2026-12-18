@@ -24,6 +24,7 @@ test("todos os tipos permitem cadastro sem contatos prévios", async t => {
 
   t.mock.method(residents, "validateApartment", async () => {});
   t.mock.method(residents, "validateApartmentCapacity", async () => {});
+  t.mock.method(residents, "validateRequiredFields", async () => {}); // regra de campos obrigatórios tem teste próprio (20261218)
   t.mock.method(contacts, "requireComplete", async () => {
     checks++;
     throw Error("Contatos não devem bloquear o cadastro");
@@ -58,6 +59,7 @@ test("todos os tipos permitem cadastro sem contatos prévios", async t => {
 test("inquilino pode ser criado sem contatos prévios", async t => {
   t.mock.method(residents, "validateApartment", async () => {});
   t.mock.method(residents, "validateApartmentCapacity", async () => {});
+  t.mock.method(residents, "validateRequiredFields", async () => {}); // regra de campos obrigatórios tem teste próprio (20261218)
   t.mock.method(contacts, "requireComplete", async () => {
     throw Error("Contatos não devem bloquear o cadastro");
   });

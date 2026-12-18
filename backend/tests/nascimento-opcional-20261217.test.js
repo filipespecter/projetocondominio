@@ -29,7 +29,8 @@ test("edição permite manter (ausente) ou limpar (vazio/null) a data", () => {
 
 test("tela do síndico: campo opcional e envia null quando vazio", () => {
   const tela = fs.readFileSync(new URL("../../src/pages/sindico/Moradores.jsx", import.meta.url), "utf8");
-  assert.match(tela, /Data de nascimento \(opcional\)/);
+  assert.match(tela, /rotuloCampo\("Data de nascimento", "dataNascimento"\)/);
+  assert.match(tela, /\(opcional\)/);
   assert.doesNotMatch(tela, /Informe a data de nascimento do morador/);
   assert.match(tela, /birthDate: novoMorador\.dataNascimento \|\| null/);
 });

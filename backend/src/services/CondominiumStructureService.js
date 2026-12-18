@@ -109,7 +109,15 @@ export async function saveStructure(user,input,db=prisma){
  // Excluir um apartamento vazio é feito pela lista de Apartamentos.
  const missing=existing.filter(a=>!newByKey.has(key(a.block,a.number)));
  const removedIds=[];
- if(missing.length)throw new ApiError(`A estrutura precisa manter todas as unidades já cadastradas (${listLabel(missing,data.hasBlocks)}). Para excluir uma unidade vazia, use a lista de Apartamentos. Nenhum registro foi alterado.`,409);
+ if(missing.length&&!data.removeEmpty)throw new ApiError(`A estrutura precisa manter todas as unidades já cadastradas (${listLabel(missing,data.hasBlocks)}). Marque "Excluir apartamentos vazios que ficaram fora" para removê-los, se estiverem vazios. Nenhum registro foi alterado.`,409);
+ if(missing.length){
+  // Só sai da estrutura (e é excluído) o apartamento vazio: sem moradores, registros ou ocupação.
+  const used=await apartmentsWithData(missing.map(a=>a.id),tx);
+  const blocked=missing.filter(a=>used.has(a.id));
+  if(blocked.length)throw new ApiError(`Com moradores ou registros, não podem ser excluídos pela estrutura: ${listLabel(blocked,data.hasBlocks)}. Mantenha esses apartamentos na estrutura. Nenhum registro foi alterado.`,409);
+  const now=new Date();
+  for(const a of missing){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
+ }
 
  const createdIds=[];let restored=0;
  if(data.generate){
@@ -181,22 +189,31 @@ export async function undoStructure(user,db=prisma){
  * não há nenhum apartamento cadastrado. Nada é apagado de apartamentos; o "Desfazer" traz a
  * configuração de volta.
  */
-export async function clearStructure(user,db=prisma){
+export async function clearStructure(user,db=prisma,{removeEmpty=false}={}){
  if(user?.role!=="CONDOMINIUM_ADMIN"||!user.condominiumId)throw new ApiError("Somente o síndico pode limpar a estrutura.",403);
  const id=user.condominiumId;
  await db.$transaction(async tx=>{
   await tx.$executeRaw`SELECT id FROM "Condominium" WHERE id = ${id}::uuid FOR UPDATE`;
   const condo=await tx.condominium.findUnique({where:{id},select:{settings:true}});
   const settings={...(condo?.settings||{})};
-  if(!settings.structure&&!settings.unitDraft)throw new ApiError("Não há estrutura salva para limpar.",409);
+  if(!settings.structure&&!settings.unitDraft&&!removeEmpty)throw new ApiError("Não há estrutura salva para limpar.",409);
   const registered=await tx.apartment.count({where:{condominiumId:id,deletedAt:null}});
-  if(registered)throw new ApiError(`Há ${registered} apartamento(s) cadastrado(s). A estrutura só pode ser limpa quando não houver apartamentos; ajuste a numeração pelo editor ou exclua as unidades vazias pela lista de Apartamentos.`,409);
+  const removedIds=[];
+  if(registered&&!removeEmpty)throw new ApiError(`Há ${registered} apartamento(s) cadastrado(s). Para limpar a estrutura, exclua também os apartamentos vazios.`,409);
+  if(registered){
+   const todos=await tx.apartment.findMany({where:{condominiumId:id,deletedAt:null},select:{id:true,block:true,number:true}});
+   const used=await apartmentsWithData(todos.map(a=>a.id),tx);
+   const blocked=todos.filter(a=>used.has(a.id));
+   if(blocked.length)throw new ApiError(`Com moradores ou registros, não podem ser excluídos: ${listLabel(blocked,true)}. Nenhum registro foi alterado.`,409);
+   const now=new Date();
+   for(const a of todos){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
+  }
   const previousStructure=settings.structure||null;
   delete settings.structure;
   settings.unitDraft=null;
-  settings.structureLastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:"CLEAR",previousStructure,createdIds:[],removedIds:[]};
+  settings.structureLastChange={at:new Date().toISOString(),userId:user.id,userName:user.name??null,mode:"CLEAR",previousStructure,createdIds:[],removedIds};
   await tx.condominium.update({where:{id},data:{settings}});
-  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva limpa${previousStructure?` (${previousStructure.total??0} unidades previstas)`:""}; nenhum apartamento cadastrado foi alterado.`}});
+  await tx.auditLog.create({data:{condominiumId:id,userId:user.id,userName:user.name,userRole:user.role,action:"UPDATE",module:"CONDOMINIUM_STRUCTURE",details:`Estrutura salva limpa${previousStructure?` (${previousStructure.total??0} unidades previstas)`:""}; ${removedIds.length} apartamento(s) vazio(s) excluído(s).`}});
  });
  return readStructure(user,db);
 }

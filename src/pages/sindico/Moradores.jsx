@@ -13,6 +13,7 @@ import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
 import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
 import usernameApi from "../../Services/usernameApi.js";
+import configurationApi from "../../Services/configurationApi.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -115,6 +116,13 @@ function Moradores() {
   }
 
   useEffect(() => { carregar(); }, []);
+  // Campos obrigatórios: nome, telefone e e-mail sempre (dependente dispensado de telefone/e-mail);
+  // documento e data de nascimento conforme Configurações › Preferências.
+  const [camposExtras, setCamposExtras] = useState({ documento: false, dataNascimento: false });
+  useEffect(() => { configurationApi.residentRules().then((r) => r?.camposObrigatoriosMorador && setCamposExtras(r.camposObrigatoriosMorador)).catch(() => {}); }, []);
+  const ehDependente = typeBack[novoMorador.tipoMorador] === "DEPENDENT";
+  const obrigatorio = (campo) => !ehDependente && (campo === "telefone" || campo === "email" || (campo === "documento" && camposExtras.documento) || (campo === "dataNascimento" && camposExtras.dataNascimento));
+  const rotuloCampo = (texto, campo) => (obrigatorio(campo) ? `${texto} *` : `${texto} (opcional)`);
 
   const moradoresFiltrados = moradores.filter((morador) => {
     const texto = busca.toLowerCase();
@@ -174,6 +182,18 @@ function Moradores() {
     if (!novoMorador.nome.trim() || !novoMorador.apartamentoId || (precisaUsuario && !novoMorador.usuario.trim())) {
       notify(precisaUsuario ? "Preencha nome, usuário e apartamento." : "Preencha nome e apartamento.", "error");
       return false;
+    }
+    if (!editId) {
+      const faltando = [
+        ["telefone", "telefone", novoMorador.telefone],
+        ["email", "e-mail", novoMorador.email],
+        ["documento", "documento", novoMorador.documento],
+        ["dataNascimento", "data de nascimento", novoMorador.dataNascimento],
+      ].filter(([campo, , valor]) => obrigatorio(campo) && !String(valor ?? "").trim()).map(([, rotulo]) => rotulo);
+      if (faltando.length) {
+        notify(`Preencha os campos obrigatórios: ${faltando.join(", ")}.`, "error");
+        return false;
+      }
     }
     if (novoMorador.dataNascimento && novoMorador.dataNascimento > hojeISO()) {
       notify("A data de nascimento não pode ser no futuro.", "error");
@@ -591,7 +611,7 @@ function Moradores() {
             <div style={styles.formPanel} className="ic-apartment-form">
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Nome completo
+                  Nome completo *
                 </label>
 
                 <input
@@ -690,7 +710,7 @@ function Moradores() {
               <div style={styles.formRow}><label style={styles.checkRow}><input type="checkbox" style={styles.checkInput} checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /><span style={styles.checkText}>Morador autorizou receber avisos de encomendas por WhatsApp neste número</span></label></div>
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Data de nascimento (opcional)
+                  {rotuloCampo("Data de nascimento", "dataNascimento")}
                 </label>
 
                 <input
@@ -713,7 +733,7 @@ function Moradores() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Telefone
+                  {rotuloCampo("Telefone", "telefone")}
                 </label>
 
                 <input
@@ -733,7 +753,7 @@ function Moradores() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  Documento
+                  {rotuloCampo("Documento", "documento")}
                 </label>
 
                 <input
@@ -752,7 +772,7 @@ function Moradores() {
 
               <div style={styles.formRow}>
                 <label style={styles.label}>
-                  E-mail
+                  {rotuloCampo("E-mail", "email")}
                 </label>
 
                 <input

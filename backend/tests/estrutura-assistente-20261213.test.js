@@ -54,14 +54,24 @@ test("pré-cadastro cria todos os apartamentos e guarda as respostas", async () 
   assert.match(st.audits[0].details, /pré-cadastro com perguntas/);
 });
 
-test("estrutura nunca remove apartamento já cadastrado, nem vazio e nem com removeEmpty", async () => {
-  for (const extra of [{}, { counts: { residents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
+test("estrutura não remove apartamento sem pedir; com removeEmpty só exclui os vazios (regra de 18/12/2026)", async () => {
+  // Sem marcar a exclusão: nada sai, nem vazio.
+  for (const extra of [{}, { counts: { residents: 1 } }]) {
     const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, ...extra }]);
-    for (const opc of [{}, { removeEmpty: true }]) {
-      await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], opc), db), (e) => e.statusCode === 409 && /manter todas as unidades/.test(e.message) && /A 102/.test(e.message), JSON.stringify(extra));
-    }
+    await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }]), db), (e) => e.statusCode === 409 && /manter todas as unidades/.test(e.message) && /A 102/.test(e.message));
     assert.deepEqual(ativos(st), ["101", "102"]);
   }
+  // Com removeEmpty: apartamento com qualquer dado continua barrado.
+  for (const extra of [{ counts: { residents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
+    const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, ...extra }]);
+    await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db), (e) => e.statusCode === 409 && /moradores ou registros/.test(e.message) && /A 102/.test(e.message), JSON.stringify(extra));
+    assert.deepEqual(ativos(st), ["101", "102"]);
+  }
+  // Com removeEmpty e o apartamento vazio: sai da estrutura e é excluído.
+  const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1 }]);
+  const r = await saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db);
+  assert.deepEqual(ativos(st), ["101"]);
+  assert.equal(r.summary.removed, 1);
 });
 
 test("mudar apartamento existente de andar é barrado", async () => {

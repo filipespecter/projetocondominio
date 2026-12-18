@@ -8,6 +8,7 @@ import residentRepository from "../repositories/ResidentRepository.js";
 import apartmentRepository from "../repositories/ApartmentRepository.js";
 
 import { ApiError } from "../utils/ApiError.js";
+import { camposFaltandoMorador } from "../utils/condominiumPreferences.js";
 
 /** Máximo de moradores ativos por apartamento. */
 export const MAX_RESIDENTS_PER_APARTMENT = 12;
@@ -315,6 +316,25 @@ class ResidentService extends BaseService {
     }
   }
 
+  /**
+   * Nome, telefone e e-mail sempre obrigatórios (dependente dispensado de telefone/e-mail);
+   * documento e data de nascimento conforme Configurações › Preferências.
+   * Na edição, só barra quem apaga um campo obrigatório: cadastros antigos incompletos
+   * continuam editáveis.
+   */
+  async validateRequiredFields(condominiumId, dados, before = null) {
+    const condo = await prisma.condominium.findUnique({ where: { id: condominiumId }, select: { settings: true } });
+    let faltando = camposFaltandoMorador(dados, condo?.settings?.preferences);
+    if (before) {
+      const antes = { name: before.user?.name, phone: before.user?.phone, email: before.user?.email, document: before.user?.document, birthDate: before.birthDate };
+      faltando = faltando.filter((f) => !(String(antes[f.campo] ?? "").trim() === ""));
+    }
+    if (faltando.length) {
+      const nomes = faltando.map((f) => f.rotulo);
+      throw new ApiError(`Preencha os campos obrigatórios do morador: ${nomes.join(", ")}.`, 422, faltando.map((f) => ({ field: f.campo, message: `${f.rotulo} é obrigatório.` })));
+    }
+  }
+
   async create(
     condominiumId,
     data,
@@ -337,6 +357,8 @@ class ResidentService extends BaseService {
       data.apartmentId,
       condominiumId
     );
+
+    await this.validateRequiredFields(condominiumId, { ...data, residentType: data.residentType ?? "OWNER" });
 
     const residentType =
       data.residentType ?? "OWNER";
@@ -507,6 +529,18 @@ class ResidentService extends BaseService {
       this.validateResidentType(
         data.residentType
       );
+    }
+
+    {
+      const atual = {
+        name: data.name !== undefined ? data.name : before.user?.name,
+        phone: data.phone !== undefined ? data.phone : before.user?.phone,
+        email: data.email !== undefined ? data.email : before.user?.email,
+        document: data.document !== undefined ? data.document : before.user?.document,
+        birthDate: data.birthDate !== undefined ? data.birthDate : before.birthDate,
+        residentType: data.residentType ?? before.residentType,
+      };
+      await this.validateRequiredFields(condominiumId, atual, before);
     }
 
     const targetApartmentId =

@@ -683,6 +683,36 @@ function Configuracoes() {
           </div>
 
           <PreferenciasReservasAlertas preferencias={preferencias} setPreferencias={setPreferencias} />
+
+          <h3 style={{ margin: "22px 0 6px" }}>Cadastro de moradores: campos obrigatórios</h3>
+          <p style={{ margin: "0 0 12px", color: "#64748b" }}>
+            Nome, telefone e e-mail são sempre obrigatórios (o dependente fica dispensado de telefone e e-mail).
+            Marque os outros campos que também devem ser obrigatórios. Cadastros antigos incompletos continuam editáveis.
+          </p>
+          <div style={styles.preferenceGrid}>
+            {[["Nome", "Sempre obrigatório."], ["Telefone", "Sempre obrigatório."], ["E-mail", "Sempre obrigatório."]].map(([t, d]) => (
+              <label key={t} style={{ ...styles.toggleCard, opacity: 0.75 }}>
+                <div><strong>{t}</strong><p>{d}</p></div>
+                <input type="checkbox" checked readOnly disabled aria-label={`${t}: sempre obrigatório`} />
+              </label>
+            ))}
+            <ToggleCard
+              title="Documento (CPF/RG)"
+              description="Exigir documento no cadastro do morador."
+              checked={preferencias.camposObrigatoriosMorador?.documento === true}
+              onChange={(valor) =>
+                setPreferencias({ ...preferencias, camposObrigatoriosMorador: { ...(preferencias.camposObrigatoriosMorador || {}), documento: valor } })
+              }
+            />
+            <ToggleCard
+              title="Data de nascimento"
+              description="Exigir data de nascimento no cadastro do morador."
+              checked={preferencias.camposObrigatoriosMorador?.dataNascimento === true}
+              onChange={(valor) =>
+                setPreferencias({ ...preferencias, camposObrigatoriosMorador: { ...(preferencias.camposObrigatoriosMorador || {}), dataNascimento: valor } })
+              }
+            />
+          </div>
         </section>
       )}
       </div></div>

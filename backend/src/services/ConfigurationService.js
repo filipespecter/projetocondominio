@@ -161,7 +161,7 @@ class ConfigurationService {
     if (group === "preferences") {
       const { erros, saida } = validarPreferenciasNovas(payload || {});
       if (erros.length) throw new ApiError(erros[0], 422, erros.map((message) => ({ field: null, message })));
-      const { antecedenciaReservaHoras: _a, emailsAlerta: _e, alertasEmail: _al, ...resto } = payload || {};
+      const { antecedenciaReservaHoras: _a, emailsAlerta: _e, alertasEmail: _al, camposObrigatoriosMorador: _cm, ...resto } = payload || {};
       safePayload = { ...resto, ...saida };
     }
 
@@ -178,6 +178,14 @@ class ConfigurationService {
     );
 
     return updated.settings?.[group] || {};
+  }
+
+  /** Campos obrigatórios do cadastro de morador (fixos + escolhidos nas Preferências). */
+  async residentRules(authenticatedUser) {
+    if (!authenticatedUser?.condominiumId) throw new ApiError("Condomínio não identificado.", 400);
+    const current = await CondominiumService.findById(authenticatedUser.condominiumId);
+    const { camposObrigatoriosMorador } = normalizarPreferencias(current.settings?.preferences);
+    return { sempre: ["name", "phone", "email"], camposObrigatoriosMorador };
   }
 
   /** Regras de reserva visíveis para qualquer perfil do condomínio (morador incluso). */

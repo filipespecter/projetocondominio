@@ -78,6 +78,7 @@ routes.get("/subscription-charges",master,async(req,res,next)=>{
  }catch(e){next(e);}
 });
 const todosDoCondominio = authorizeRoles("CONDOMINIUM_ADMIN", "MANAGER", "DOORMAN", "RESIDENT");
+routes.get("/resident-rules", adminOrManager, async (req, res, next) => { try { res.json({ success: true, data: await ConfigurationService.residentRules(req.user) }); } catch (e) { next(e); } });
 routes.get("/booking-rules", todosDoCondominio, async (req, res, next) => { try { res.json({ success: true, data: await ConfigurationService.bookingRules(req.user) }); } catch (e) { next(e); } });
 routes.post("/alert-emails/test", adminOrManager, requireTrustedOrigin, resetLimiter, async (req, res, next) => { try { res.json({ success: true, data: await ConfigurationService.testAlertEmails(req.user, req.body?.emails) }); } catch (e) { next(e); } });
 routes.get("/", adminOrManager, (req, res, next) => ConfigurationController.show(req, res, next));
