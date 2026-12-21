@@ -84,7 +84,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
       const m = montarEstruturaDasRespostas(r);
       if (m.erro) return setErro(m.erro);
       // Refazer/editar: apartamentos VAZIOS fora das novas respostas saem (ex.: 5 blocos → 4).
-      // Os que têm moradores ou registros continuam na estrutura.
+      // Os que têm moradores ativos continuam na estrutura.
       const rec = reconciliarComExistentes(m, existentes, { manterVazios: false });
       if (rec.erro) return setErro(rec.erro);
       setFinal(rec.estrutura); setPreservadas(rec.mantidosVazios); setMantidosComDados(rec.mantidosComDados);
@@ -115,7 +115,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
   async function confirmar(acaoArquivados) {
     const acao = typeof acaoArquivados === "string" ? acaoArquivados : undefined;
     if (salvando || !final) return;
-    if (resumo.remover.some((e) => e.hasData)) return setErro(`Com moradores ou registros, precisam ficar na estrutura: ${fmt(resumo.remover.filter((e) => e.hasData))}.`);
+    if (resumo.remover.some((e) => e.hasData)) return setErro(`Com moradores ativos, precisam ficar na estrutura: ${fmt(resumo.remover.filter((e) => e.hasData))}.`);
     if (!resumo.total) return setErro("A estrutura ficou sem nenhum apartamento.");
     if (!acao && resumo.remover.length && !(await confirmDialog(`Salvar a nova estrutura e excluir ${resumo.remover.length} ${casas ? "casa(s)" : "apartamento(s)"} vazio(s) que não fazem mais parte dela (${fmt(resumo.remover)})? Dá para desfazer depois.`, { title: "Excluir unidades vazias", confirmText: "Salvar e excluir", cancelText: "Voltar" }))) return;
     setSalvando(true); setErro(""); setArquivados([]);
@@ -237,9 +237,9 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
                 <div><strong>{resumo.manter}</strong><span>já cadastrados, mantidos</span></div>
                 <div className={resumo.remover.length ? "is-vermelho" : ""}><strong>{resumo.remover.length}</strong><span>vazios serão removidos</span></div>
               </div>
-              {mantidosComDados.length > 0 && <p className="ic-assist-aviso"><AlertTriangle size={16} /><span>{mantidosComDados.length === 1 ? "Este apartamento já tem" : "Estes apartamentos já têm"} moradores ou registros e não {mantidosComDados.length === 1 ? "estava" : "estavam"} no padrão. {mantidosComDados.length === 1 ? "Ele foi mantido" : "Foram mantidos"} na estrutura: <b>{fmt(mantidosComDados)}</b>.</span></p>}
+              {mantidosComDados.length > 0 && <p className="ic-assist-aviso"><AlertTriangle size={16} /><span>{mantidosComDados.length === 1 ? "Este apartamento já tem" : "Estes apartamentos já têm"} moradores ativos e não {mantidosComDados.length === 1 ? "estava" : "estavam"} no padrão. {mantidosComDados.length === 1 ? "Ele foi mantido" : "Foram mantidos"} na estrutura: <b>{fmt(mantidosComDados)}</b>.</span></p>}
               {preservadas.length>0&&<p className="ic-assist-aviso">Unidades existentes fora do novo padrão serão mantidas: {fmt(preservadas)}.</p>}
-              {resumo.remover.length>0&&<p className="ic-assist-aviso" role="status"><AlertTriangle size={16} /><span>{resumo.remover.length} {casas ? "casa(s) vazia(s)" : "apartamento(s) vazio(s)"} fora da nova estrutura {resumo.remover.length===1?"será excluído":"serão excluídos"} ao salvar: {fmt(resumo.remover)}. Unidades com moradores ou registros nunca são excluídas. Dá para desfazer depois.</span></p>}
+              {resumo.remover.length>0&&<p className="ic-assist-aviso" role="status"><AlertTriangle size={16} /><span>{resumo.remover.length} {casas ? "casa(s) vazia(s)" : "apartamento(s) vazio(s)"} fora da nova estrutura {resumo.remover.length===1?"será excluído":"serão excluídos"} ao salvar: {fmt(resumo.remover)}. Unidades com moradores ativos nunca são excluídas. Dá para desfazer depois.</span></p>}
               <p className="ic-assist-dica"><PencilLine size={15} /><span>Clique em um {casas ? "número" : "apartamento"} para renomear ou remover. Use o botão <b>+</b> para incluir mais um{casas ? "" : " no andar"}.</span></p>
               <PredioVisual estrutura={final} existentes={existentes} editavel casas={casas} onChange={(e) => { setFinal(e); setErro(""); }} />
             </>

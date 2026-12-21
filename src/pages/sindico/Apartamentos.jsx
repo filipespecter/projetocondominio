@@ -29,6 +29,8 @@ function Apartamentos() {
   };
 
   const [apartamentos, setApartamentos] = useState([]);
+  // Avisa o painel da estrutura quando a lista muda (criar, editar ou excluir apartamento).
+  const [versaoLista, setVersaoLista] = useState(0);
   const [mostrarModal, setMostrarModal] = useState(false);
   const [busca, setBusca] = useState("");
   const [ordem,setOrdem]=useState("original"),[piso,setPiso]=useState(""),[torre,setTorre]=useState("");
@@ -115,7 +117,7 @@ function Apartamentos() {
       // Na edição, bloco, número e andar vêm da estrutura do condomínio e não podem ser alterados aqui.
       if (editId) await apartmentApi.update(editId, { status: payload.status });
       else await apartmentApi.create(payload);
-      await carregar();
+      await carregar(); setVersaoLista((v) => v + 1);
       fecharModal();
     } catch (error) {
       notify(error?.message ?? "Erro ao salvar apartamento.", "error");
@@ -132,7 +134,7 @@ function Apartamentos() {
     if (!await confirmDialog("Deseja realmente excluir este apartamento?")) return;
     try {
       await apartmentApi.remove(id);
-      await carregar();
+      await carregar(); setVersaoLista((v) => v + 1);
     } catch (error) {
       notify(error?.message ?? "Não foi possível excluir o apartamento.", "error");
     }
@@ -161,7 +163,7 @@ function Apartamentos() {
   return (
     <div className="ic-pkg-reference ic-gestao-visual">
       <header className="ic-pkg-hero"><div className="ic-pkg-heading"><span className="ic-pkg-icon"><FiHome/></span><div><h1>Apartamentos</h1><p>Gerencie as unidades e a ocupação do condomínio.</p></div></div><div className="ic-pkg-actions"><button type="button" onClick={()=>setAbrirEstrutura(v=>v+1)}><FiSettings/> Configurar estrutura</button><button type="button" onClick={()=>{if(!capacidade)return notify("Configure primeiro a estrutura do condomínio.", "error");setEditId(null);setNovoAp(estadoInicialApartamento);setMostrarModal(true);}}><FiPlus/> Novo apartamento</button></div></header>
-      <CondominiumStructure requestOpen={abrirEstrutura} onChange={d=>{setCapacidade(d.metrics.total);setTipoEstrutura(d.structure?.assistant?.tipo??null);carregar();}}/>
+      <CondominiumStructure requestOpen={abrirEstrutura} versaoLista={versaoLista} onChange={d=>{setCapacidade(d.metrics.total);setTipoEstrutura(d.structure?.assistant?.tipo??null);carregar();}}/>
       <div className="ic-gestao-metrics ic-gestao-metrics-four"><div><span className="ic-pkg-icon"><FiHome/></span><div><strong>{apartamentos.length}</strong><span>Total de unidades</span></div></div><div><span className="ic-pkg-icon"><FiCheckCircle/></span><div><strong>{totalDisponiveis}</strong><span>Disponíveis</span></div></div><div><span className="ic-pkg-icon"><FiUsers/></span><div><strong>{totalOcupados}</strong><span>Ocupadas</span></div></div><div><span className="ic-pkg-icon"><FiTool/></span><div><strong>{totalManutencao}</strong><span>Em manutenção</span></div></div></div>
       <div className="ic-gestao-searchbar">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por bloco, número, andar ou morador..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>

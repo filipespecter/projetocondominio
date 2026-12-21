@@ -56,6 +56,17 @@ export function structureMetrics(structure, apartments){
  * moradores, visitantes, encomendas, reservas, avisos, ocorrências, prestadores, serviços,
  * assembleias, contatos autorizados, observações ou ocupação já informada.
  */
+/**
+ * O que impede a estrutura de excluir um apartamento: morador ATIVO (a mesma regra do "Excluir" da
+ * lista de Apartamentos). Morador já removido, encomendas, visitas etc. não impedem: o apartamento é
+ * arquivado e o histórico fica guardado ("Desfazer" e "Reativar com o histórico" trazem de volta).
+ */
+export async function apartmentsWithActiveResidents(ids,db=prisma){
+ if(!ids.length)return new Set();
+ const rows=await db.resident.findMany({where:{apartmentId:{in:ids},deletedAt:null,user:{deletedAt:null,status:"ACTIVE"}},select:{apartmentId:true}});
+ return new Set(rows.map(r=>r.apartmentId));
+}
+
 export async function apartmentsWithData(ids,db=prisma){
  if(!ids.length)return new Set();
  const rows=await db.apartment.findMany({where:{id:{in:ids}},select:{id:true,status:true,notes:true,_count:{select:{residents:true,visitors:true,packages:true,reservations:true,notices:true,occurrences:true,providerAccesses:true,privateServiceRequests:true,assemblyRecords:true}}}});
@@ -76,7 +87,7 @@ function lastChangeSummary(change){
 export async function readStructure(user,db=prisma){
  if(!user?.condominiumId||!["CONDOMINIUM_ADMIN","MANAGER"].includes(user.role))throw new ApiError("Acesso restrito à gestão.",403);
  const c=await db.condominium.findUnique({where:{id:user.condominiumId},select:{settings:true}});const apartments=await db.apartment.findMany({where:{condominiumId:user.condominiumId,deletedAt:null},select:{id:true,block:true,number:true,floor:true,status:true}});
- const used=user.role==="CONDOMINIUM_ADMIN"&&apartments.length&&db.apartment.findMany?await apartmentsWithData(apartments.map(a=>a.id).filter(Boolean),db).catch(()=>new Set()):new Set();
+ const used=user.role==="CONDOMINIUM_ADMIN"&&apartments.length&&db.apartment.findMany?await apartmentsWithActiveResidents(apartments.map(a=>a.id).filter(Boolean),db).catch(()=>new Set()):new Set();
  const structure=c?.settings?.structure || null;
  return {structure,draft:c?.settings?.unitDraft??null,existingUnits:apartments.map(({id,block,number,floor})=>({block,number,floor,hasData:id?used.has(id):true})),metrics:structureMetrics(structure,apartments),lastChange:lastChangeSummary(c?.settings?.structureLastChange)};
 }
@@ -115,9 +126,9 @@ export async function saveStructure(user,input,db=prisma){
  if(missing.length&&!data.removeEmpty)throw new ApiError(`A estrutura precisa manter todas as unidades já cadastradas (${listLabel(missing,data.hasBlocks)}). Marque "Excluir apartamentos vazios que ficaram fora" para removê-los, se estiverem vazios. Nenhum registro foi alterado.`,409);
  if(missing.length){
   // Só sai da estrutura (e é excluído) o apartamento vazio: sem moradores, registros ou ocupação.
-  const used=await apartmentsWithData(missing.map(a=>a.id),tx);
+  const used=await apartmentsWithActiveResidents(missing.map(a=>a.id),tx);
   const blocked=missing.filter(a=>used.has(a.id));
-  if(blocked.length)throw new ApiError(`Com moradores ou registros, não podem ser excluídos pela estrutura: ${listLabel(blocked,data.hasBlocks)}. Mantenha esses apartamentos na estrutura. Nenhum registro foi alterado.`,409);
+  if(blocked.length)throw new ApiError(`Com moradores ativos, não podem ser excluídos pela estrutura: ${listLabel(blocked,data.hasBlocks)}. Remova os moradores antes ou mantenha esses apartamentos na estrutura. Nenhum registro foi alterado.`,409);
   const now=new Date();
   for(const a of missing){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
  }
@@ -183,9 +194,9 @@ export async function undoStructure(user,db=prisma){
   if(!change)throw new ApiError("Não há configuração da estrutura para desfazer.",409);
   const createdIds=Array.isArray(change.createdIds)?change.createdIds:[],removedIds=Array.isArray(change.removedIds)?change.removedIds:[];
   const created=createdIds.length?await tx.apartment.findMany({where:{id:{in:createdIds},condominiumId:id,deletedAt:null},select:{id:true,block:true,number:true}}):[];
-  const used=await apartmentsWithData(created.map(a=>a.id),tx);
+  const used=await apartmentsWithActiveResidents(created.map(a=>a.id),tx);
   const blocked=created.filter(a=>used.has(a.id));
-  if(blocked.length)throw new ApiError(`Não é possível desfazer: os apartamentos ${listLabel(blocked,true)} já receberam moradores ou registros. Ajuste a estrutura pelo editor.`,409);
+  if(blocked.length)throw new ApiError(`Não é possível desfazer: os apartamentos ${listLabel(blocked,true)} já têm moradores ativos. Ajuste a estrutura pelo editor.`,409);
   const now=new Date();
   for(const a of created)await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});
   for(const aptId of removedIds)await tx.apartment.updateMany({where:{id:aptId,condominiumId:id},data:{deletedAt:null}});
@@ -217,9 +228,9 @@ export async function clearStructure(user,db=prisma,{removeEmpty=false}={}){
   if(registered&&!removeEmpty)throw new ApiError(`Há ${registered} apartamento(s) cadastrado(s). Para limpar a estrutura, exclua também os apartamentos vazios.`,409);
   if(registered){
    const todos=await tx.apartment.findMany({where:{condominiumId:id,deletedAt:null},select:{id:true,block:true,number:true}});
-   const used=await apartmentsWithData(todos.map(a=>a.id),tx);
+   const used=await apartmentsWithActiveResidents(todos.map(a=>a.id),tx);
    const blocked=todos.filter(a=>used.has(a.id));
-   if(blocked.length)throw new ApiError(`Com moradores ou registros, não podem ser excluídos: ${listLabel(blocked,true)}. Nenhum registro foi alterado.`,409);
+   if(blocked.length)throw new ApiError(`Com moradores ativos, não podem ser excluídos: ${listLabel(blocked,true)}. Remova os moradores antes. Nenhum registro foi alterado.`,409);
    const now=new Date();
    for(const a of todos){await tx.apartment.update({where:{id:a.id},data:{deletedAt:now}});removedIds.push(a.id);}
   }
