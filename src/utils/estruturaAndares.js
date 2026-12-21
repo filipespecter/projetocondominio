@@ -64,7 +64,8 @@ function andaresDoPadrao(p, prefixo) {
   const andares = inteiro(p.andares), aptos = inteiro(p.aptosPorAndar), inicio = inteiro(p.inicio);
   if (!Number.isInteger(andares) || andares < 1 || andares > 300) return { erro: "Informe de 1 a 300 andares." };
   if (!Number.isInteger(aptos) || aptos < 1 || aptos > 99) return { erro: "Informe de 1 a 99 apartamentos por andar." };
-  if (![0, 1].includes(inicio) || inicio + aptos - 1 > 99) return { erro: "Com essa quantidade por andar a numeração passaria de 99. Diminua a quantidade ou comece em 00." };
+  if (!Number.isInteger(inicio) || inicio < 0 || inicio > 98) return { erro: "O número inicial de cada andar deve ficar entre 00 e 98." };
+  if (inicio + aptos - 1 > 99) return { erro: `Começando em ${pad2(inicio)}, com ${aptos} por andar a numeração passaria de 99. Diminua a quantidade ou comece em um número menor.` };
   const floors = [];
   // O térreo segue a mesma regra dos outros andares (começando em 00 → 00, 01…; em 01 → 01, 02…).
   if (p.terreo) floors.push({ floor: 0, numbers: Array.from({ length: aptos }, (_, k) => `${prefixo}${pad2(inicio + k)}`) });
@@ -77,7 +78,7 @@ function casasDoPadrao(p, prefixo) {
   const casas = inteiro(p.casas), inicio = inteiro(p.inicio), ruas = inteiro(p.ruas ?? 1);
   if (!Number.isInteger(ruas) || ruas < 1 || ruas > 300) return { erro: "Informe de 1 a 300 ruas." };
   if (!Number.isInteger(casas) || casas < 1 || casas > 2000) return { erro: "Informe de 1 a 2000 casas por rua." };
-  if (![0, 1].includes(inicio)) return { erro: "A numeração das casas começa em 0 ou 1." };
+  if (!Number.isInteger(inicio) || inicio < 0 || inicio > 99999) return { erro: "Informe o número da primeira casa (de 0 a 99999)." };
   return { floors: Array.from({ length: ruas }, (_, r) => ({ floor: r + 1, numbers: Array.from({ length: casas }, (_, k) => `${prefixo}${inicio + r * casas + k}`) })) };
 }
 

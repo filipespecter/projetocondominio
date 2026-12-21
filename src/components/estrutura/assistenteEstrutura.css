@@ -107,3 +107,28 @@
  .ic-estrutura-acoes,.ic-estrutura-desfazer{margin-left:16px;margin-right:16px}
  .ic-estrutura-acoes button{flex:1 1 100%}
 }
+
+/* Apartamento arquivado com histórico: escolha entre reativar ou criar novo (20/12/2026) */
+.ic-arquivados{display:grid;gap:10px;margin:12px 0;padding:14px 16px;border:1px solid #f5c26b;border-radius:14px;background:#fffaf0;color:#5b3a00}
+.ic-arquivados strong{font-size:.95rem}
+.ic-arquivados p{margin:0;font-size:.88rem;line-height:1.45}
+.ic-arquivados small{color:#7a5a1a;font-size:.8rem}
+.ic-arquivados-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.ic-arquivados-acoes button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid #d9c2ff;background:#fff;color:#4c1d95;font-weight:700;cursor:pointer}
+.ic-arquivados-acoes button:first-child{background:linear-gradient(135deg,#5b21b6,#7c3aed);border-color:transparent;color:#fff}
+.ic-arquivados-acoes .ic-arquivados-cancelar{color:#475569;border-color:#e2e8f0}
+.ic-arquivados-acoes button:disabled{opacity:.6;cursor:progress}
+@media (max-width:640px){.ic-arquivados-acoes button{flex:1 1 100%;justify-content:center}}
+
+/* Cabeçalho e ações da Estrutura em telas médias (tablet): nada cortado nem solto (20/12/2026) */
+.ic-estrutura-acoes .ic-structure-secondary{white-space:nowrap}
+@media (max-width:1100px){
+ #ic-condominium-structure .ic-structure-heading>button{flex:0 1 auto;max-width:100%;white-space:normal}
+ #ic-condominium-structure .ic-structure-status{overflow-wrap:anywhere}
+}
+@media (max-width:900px){
+ #ic-condominium-structure .ic-structure-heading>div{flex:1 1 100%;min-width:0}
+ #ic-condominium-structure .ic-structure-heading>button{flex:1 1 100%;justify-content:center}
+ .ic-estrutura-acoes .ic-structure-secondary{flex:1 1 calc(50% - 10px);justify-content:center;white-space:normal}
+}
+@media (max-width:600px){.ic-estrutura-acoes .ic-structure-secondary{flex:1 1 100%}}

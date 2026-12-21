@@ -11,6 +11,9 @@ const schema=z.object({
  generate:z.boolean().default(false),
  // Mantido por compatibilidade: a estrutura não remove mais apartamentos já cadastrados.
  removeEmpty:z.boolean().default(false),
+ // Apartamento arquivado com histórico e o mesmo número: REACTIVATE traz de volta (com o histórico);
+ // NEW renomeia o arquivado ("102 (arquivado …)") e cria um novo. Sem escolha, a tela pergunta.
+ archivedAction:z.enum(["REACTIVATE","NEW"]).optional(),
  // Adição rápida: cria somente estas unidades, mesmo que existam outras previstas e não cadastradas.
  onlyCreate:z.array(unitKey).max(2000).optional(),
  // Origem da alteração, apenas para auditoria e para a tela.
@@ -128,12 +131,24 @@ export async function saveStructure(user,input,db=prisma){
    if(unknown.length)throw new ApiError("A adição rápida tem apartamentos fora da estrutura. Revise e tente novamente.",422);
    toCreate=toCreate.filter(u=>wanted.has(key(u.block,u.number)));
   }
+  const previousOf=new Map();
   for(const u of toCreate){
-   const previous=await tx.apartment.findFirst({where:{condominiumId:id,block:{equals:u.block,mode:"insensitive"},number:{equals:u.number,mode:"insensitive"}},select:{id:true,deletedAt:true}});
-   if(previous){
-    // Apartamento removido antes (ex.: configurado errado e corrigido): volta, se não tiver histórico.
-    const used=await apartmentsWithData([previous.id],tx);
-    if(used.has(previous.id))throw new ApiError(`Há uma unidade arquivada com histórico e a mesma identificação (${unitLabel(u,data.hasBlocks)}). Revise antes de gerar.`,409);
+   const previous=await tx.apartment.findFirst({where:{condominiumId:id,block:{equals:u.block,mode:"insensitive"},number:{equals:u.number,mode:"insensitive"}},select:{id:true,deletedAt:true,number:true}});
+   if(previous)previousOf.set(u,previous);
+  }
+  const archivedUsed=previousOf.size?await apartmentsWithData([...previousOf.values()].map(p=>p.id),tx):new Set();
+  const conflicts=toCreate.filter(u=>previousOf.has(u)&&archivedUsed.has(previousOf.get(u).id));
+  if(conflicts.length&&!data.archivedAction)throw new ApiError(`${conflicts.length===1?"Há uma unidade arquivada":"Há unidades arquivadas"} com histórico e a mesma identificação (${listLabel(conflicts,data.hasBlocks)}). Escolha reativar com o histórico ou criar uma nova.`,409,{code:"ARCHIVED_WITH_HISTORY",units:conflicts.map(u=>unitLabel(u,data.hasBlocks))});
+  const stamp=new Date().toLocaleDateString("pt-BR",{timeZone:"America/Fortaleza"});
+  for(const u of toCreate){
+   const previous=previousOf.get(u);
+   if(previous&&archivedUsed.has(previous.id)&&data.archivedAction==="NEW"){
+    // O arquivado guarda o histórico com outro nome e libera a identificação para a unidade nova.
+    await tx.apartment.update({where:{id:previous.id},data:{number:`${previous.number} (arquivado ${stamp} #${previous.id.slice(0,4)})`}});
+    const created=await tx.apartment.create({data:{...u,condominiumId:id,status:"UNKNOWN"},select:{id:true}});
+    createdIds.push(created.id);
+   }else if(previous){
+    // Apartamento removido antes: volta (se tiver histórico, só com a escolha REACTIVATE).
     await tx.apartment.update({where:{id:previous.id},data:{deletedAt:null,floor:u.floor,block:u.block,number:u.number,status:"UNKNOWN"}});
     createdIds.push(previous.id);restored++;
    }else{

@@ -9,6 +9,7 @@ import {
   unidadesDaEstrutura, chaveUnidade, SEM_BLOCO,
 } from "../../utils/estruturaAndares.js";
 import "./assistenteEstrutura.css";
+import EscolhaArquivados from "./EscolhaArquivados.jsx";
 
 const TIPOS = [
   { id: "PREDIO", icone: <Building size={26} />, titulo: "Um prédio", texto: "Um edifício só, sem divisão em blocos." },
@@ -47,6 +48,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
   const [mantidosComDados, setMantidosComDados] = useState([]);
 
   const [salvando, setSalvando] = useState(false);
+  const [arquivados, setArquivados] = useState([]);
 
   useEffect(() => {
     const esc = (e) => { if (e.key === "Escape" && !salvando) onFechar(); };
@@ -110,19 +112,23 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
      onSalvo(result.data);
     }catch(e){setErro(e.message)}finally{setSalvando(false)}
   }
-  async function confirmar() {
+  async function confirmar(acaoArquivados) {
+    const acao = typeof acaoArquivados === "string" ? acaoArquivados : undefined;
     if (salvando || !final) return;
     if (resumo.remover.some((e) => e.hasData)) return setErro(`Com moradores ou registros, precisam ficar na estrutura: ${fmt(resumo.remover.filter((e) => e.hasData))}.`);
     if (!resumo.total) return setErro("A estrutura ficou sem nenhum apartamento.");
-    if (resumo.remover.length && !(await confirmDialog(`Salvar a nova estrutura e excluir ${resumo.remover.length} ${casas ? "casa(s)" : "apartamento(s)"} vazio(s) que não fazem mais parte dela (${fmt(resumo.remover)})? Dá para desfazer depois.`, { title: "Excluir unidades vazias", confirmText: "Salvar e excluir", cancelText: "Voltar" }))) return;
-    setSalvando(true); setErro("");
+    if (!acao && resumo.remover.length && !(await confirmDialog(`Salvar a nova estrutura e excluir ${resumo.remover.length} ${casas ? "casa(s)" : "apartamento(s)"} vazio(s) que não fazem mais parte dela (${fmt(resumo.remover)})? Dá para desfazer depois.`, { title: "Excluir unidades vazias", confirmText: "Salvar e excluir", cancelText: "Voltar" }))) return;
+    setSalvando(true); setErro(""); setArquivados([]);
     try {
-      const payload = { hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: resumo.remover.length > 0, mode: "ASSISTANT", assistant: r };
+      const payload = { ...(acao ? { archivedAction: acao } : {}), hasBlocks: final.hasBlocks, blocks: final.blocks.map((b) => ({ name: final.hasBlocks ? b.name : "", floors: b.floors })), generate: true, removeEmpty: resumo.remover.length > 0, mode: "ASSISTANT", assistant: r };
       const res = await api.put("/v1/apartments/structure", payload);
       const s = res.data?.summary;
       notify(`Estrutura salva: ${s?.created ?? resumo.criar.length} apartamento(s) criado(s)${s?.restored ? `, ${s.restored} reativado(s)` : ""}${s?.removed ? `, ${s.removed} removido(s)` : ""}.`, "success");
       onSalvo(res.data);
-    } catch (e) { setErro(e?.message || "Não foi possível salvar a estrutura."); }
+    } catch (e) {
+      if (e?.details?.code === "ARCHIVED_WITH_HISTORY") setArquivados(e.details.units ?? []);
+      else setErro(e?.message || "Não foi possível salvar a estrutura.");
+    }
     finally { setSalvando(false); }
   }
 
@@ -187,11 +193,19 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
                 <Campo rotulo="Primeiro número"><input type="number" min="0" value={r.padrao.primeiro??1} onChange={e=>setPadrao("primeiro",e.target.value)}/></Campo>
                 <Campo rotulo="Incremento"><input type="number" min="1" value={r.padrao.passo??1} onChange={e=>setPadrao("passo",e.target.value)}/></Campo>
                 <Campo rotulo="Salto por andar" ajuda="0 continua a sequência. 100 inicia em 101, 201… se o primeiro for 101."><input type="number" min="0" value={r.padrao.salto??0} onChange={e=>setPadrao("salto",e.target.value)}/></Campo></>:
+                <>
                 <Campo rotulo="A numeração começa em">
-                  <select value={r.padrao.inicio} onChange={(e) => setPadrao("inicio", Number(e.target.value))}>
+                  <select value={r.padrao.inicioLivre || ![0, 1].includes(Number(r.padrao.inicio)) ? "outro" : Number(r.padrao.inicio)} onChange={(e) => { if (e.target.value === "outro") { setPadrao("inicioLivre", true); } else { setPadrao("inicioLivre", false); setPadrao("inicio", Number(e.target.value)); } }}>
                     {casas ? <><option value={1}>1 (casas 1, 2, 3…)</option><option value={0}>0 (casas 0, 1, 2…)</option></> : <><option value={1}>01 (101, 102…)</option><option value={0}>00 (100, 101…)</option></>}
+                    <option value="outro">Outro (digitar)</option>
                   </select>
-                </Campo>}
+                </Campo>
+                {(r.padrao.inicioLivre || ![0, 1].includes(Number(r.padrao.inicio))) && (
+                  <Campo rotulo={casas ? "Número da primeira casa" : "Final do primeiro apartamento de cada andar"} ajuda={casas ? "Ex.: 10 → casas 10, 11, 12…" : `Ex.: 5 → ${r.padrao.terreo ? "05, 06… no térreo e " : ""}105, 106…; 11 → 111, 112…`}>
+                    <input type="number" min="0" max={casas ? 99999 : 98} value={r.padrao.inicio} onChange={(e) => setPadrao("inicio", e.target.value === "" ? "" : Number(e.target.value))} aria-label="Número inicial digitado" />
+                  </Campo>
+                )}
+                </>}
               </div>
               {!casas && <div className="ic-assist-linha"><span>O térreo tem apartamentos?</span><SimNao nome="Térreo" valor={r.padrao.terreo} onChange={(v) => setPadrao("terreo", v)} /></div>}
               {comBlocos && <div className="ic-assist-linha"><span>Colocar o nome {casas ? "da quadra" : "do bloco"} no número? (ex.: {casas ? "A1, A2" : "A101, A102"})</span><SimNao nome="Nome no número" valor={r.padrao.letraNoNumero} onChange={(v) => setPadrao("letraNoNumero", v)} /></div>}
@@ -231,6 +245,7 @@ export default function AssistenteEstrutura({ dados, modoInicial, onFechar, onSa
             </>
           )}
           {erro && <p className="ic-assist-erro" role="alert">{erro}</p>}
+          <EscolhaArquivados unidades={arquivados} ocupado={salvando} onEscolher={(acao) => confirmar(acao)} onCancelar={() => setArquivados([])} />
         </div>
 
         <footer className="ic-assist-rodape">
