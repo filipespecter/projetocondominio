@@ -151,7 +151,7 @@ function tirar(estrutura, bloco, numero) {
 export function reconciliarComExistentes(estrutura, existentes = [], { manterVazios = false } = {}) {
   if (!estrutura.hasBlocks) {
     const blocos = [...new Set(existentes.filter((e) => e.block && e.block !== SEM_BLOCO && (e.hasData || manterVazios)).map((e) => e.block))];
-    if (blocos.length) return { erro: `Já existem unidades com moradores ou registros nos blocos ${blocos.slice(0, 6).join(", ")}. Escolha "Vários prédios ou blocos" (ou, em casas, responda "Sim" para quadras) e use os mesmos nomes.` };
+    if (blocos.length) return { erro: `Já existem unidades com moradores ativos nos blocos ${blocos.slice(0, 6).join(", ")}. Escolha "Vários prédios ou blocos" (ou, em casas, responda "Sim" para quadras) e use os mesmos nomes.` };
   }
   const nova = copiar(estrutura);
   const mapaNova = new Map(unidadesDaEstrutura(nova).map((u) => [chaveUnidade(u.block, u.number), u]));

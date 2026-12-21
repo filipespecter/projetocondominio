@@ -65,7 +65,7 @@ export default function PredioVisual({ estrutura, existentes = [], editavel = fa
                       const ativo = editando && chaveUnidade(editando.bloco, editando.numero) === chaveUnidade(bloco, n);
                       return (
                         <button type="button" key={n} className={`ic-apto ic-apto-${sit}${ativo ? " is-ativo" : ""}`} onClick={() => abrir(bloco, n)} disabled={!editavel}
-                          title={sit === "com-dados" ? "Já tem moradores ou registros: será mantido" : sit === "existente" ? "Já cadastrado" : "Será criado"}>
+                          title={sit === "com-dados" ? "Já tem moradores ativos: será mantido" : sit === "existente" ? "Já cadastrado" : "Será criado"}>
                           {sit === "com-dados" && <Lock size={11} aria-hidden="true" />}{n}
                         </button>
                       );
@@ -76,9 +76,9 @@ export default function PredioVisual({ estrutura, existentes = [], editavel = fa
                     <div className="ic-apto-editor" role="group" aria-label={`Editar ${editando.numero}`}>
                       <label>Número<input autoFocus value={valor} maxLength={12} onChange={(e) => { setValor(e.target.value); setErro(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); salvarNome(); } if (e.key === "Escape") { setEditando(null); setErro(""); } }} /></label>
                       <button type="button" className="ic-assist-primario" onClick={salvarNome}><Check size={15} /> Salvar</button>
-                      <button type="button" className="ic-assist-perigo" disabled={situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados"} onClick={remover} title={situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados" ? "Tem moradores ou registros: não pode ser removido" : "Remover"}><Trash2 size={15} /> Remover</button>
+                      <button type="button" className="ic-assist-perigo" disabled={situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados"} onClick={remover} title={situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados" ? "Tem moradores ativos: não pode ser removido" : "Remover"}><Trash2 size={15} /> Remover</button>
                       <button type="button" className="ic-assist-secundario" onClick={() => { setEditando(null); setErro(""); }}><X size={15} /> Cancelar</button>
-                      {situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados" && <small>Este apartamento já tem moradores ou registros e não pode ser removido.</small>}
+                      {situacao.get(chaveUnidade(bloco, editando.numero)) === "com-dados" && <small>Este apartamento já tem moradores ativos e não pode ser removido.</small>}
                       {erro && <p className="ic-assist-erro" role="alert">{erro}</p>}
                     </div>
                   )}
@@ -90,7 +90,7 @@ export default function PredioVisual({ estrutura, existentes = [], editavel = fa
         );
       })}
       </div>
-      <p className="ic-predio-legenda"><span className="ic-apto ic-apto-nova">101</span> será criado <span className="ic-apto ic-apto-existente">101</span> já cadastrado <span className="ic-apto ic-apto-com-dados"><Lock size={11} />101</span> tem moradores ou registros</p>
+      <p className="ic-predio-legenda"><span className="ic-apto ic-apto-nova">101</span> será criado <span className="ic-apto ic-apto-existente">101</span> já cadastrado <span className="ic-apto ic-apto-com-dados"><Lock size={11} />101</span> tem moradores ativos</p>
     </div>
   );
 }

@@ -46,6 +46,8 @@ function banco({ apartamentos, usados = [] }) {
       update: async ({ where }) => estado.removidos.push(where.id),
     },
     auditLog: { create: async () => {} },
+    // "usados" = apartamentos com morador ativo.
+    resident: { findMany: async ({ where }) => where.apartmentId.in.filter((id) => usados.includes(id)).map((apartmentId) => ({ apartmentId })) },
   };
   return { estado, db: { ...tx, $transaction: async (fn) => fn(tx) } };
 }
@@ -57,7 +59,7 @@ test("estrutura: excluir tudo só com apartamentos vazios, e o desfazer guarda o
   assert.equal(ok.estado.removidos.length, 16);
   assert.equal(ok.estado.settings.structureLastChange.removedIds.length, 16);
   const ocupado = banco({ apartamentos: aptos, usados: ["a3"] });
-  await assert.rejects(clearStructure(sindico, ocupado.db, { removeEmpty: true }), /Com moradores ou registros/);
+  await assert.rejects(clearStructure(sindico, ocupado.db, { removeEmpty: true }), /Com moradores ativos/);
   assert.equal(ocupado.estado.removidos.length, 0);
   await assert.rejects(clearStructure(sindico, banco({ apartamentos: aptos }).db), /exclua também os apartamentos vazios/);
 });
@@ -69,5 +71,5 @@ test("estrutura: prévia lista o que ficou fora e permite excluir os vazios", ()
   assert.match(t, /api\.delete\("\/v1\/apartments\/structure\?removeEmpty=1"\)/);
   const s = ler("../src/services/CondominiumStructureService.js");
   assert.match(s, /if\(missing\.length&&!data\.removeEmpty\)/);
-  assert.match(s, /apartmentsWithData\(missing\.map\(a=>a\.id\),tx\)/);
+  assert.match(s, /apartmentsWithActiveResidents\(missing\.map\(a=>a\.id\),tx\)/);
 });

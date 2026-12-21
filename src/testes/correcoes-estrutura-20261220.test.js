@@ -49,3 +49,22 @@ test("estrutura: Limpar e Retomar rascunho ficam no grupo de ações (sem botão
   assert.match(t, /Adição rápida<\/button>\{data\?\.draft&&/);
   assert.match(ler("../components/estrutura/assistenteEstrutura.css"), /@media \(max-width:900px\)/);
 });
+
+test("fechar a configuração descarta o que não foi salvo e reabre com a estrutura salva", () => {
+  const t = ler("../components/CondominiumStructure.jsx");
+  assert.match(t, /onClick=\{\(\)=>open\?fecharEditor\(\):abrirEditor\(\)\}/);
+  assert.match(t, /async function fecharEditor\(\)\{[^}]*if\(alterado&&!await confirmDialog\(/);
+  assert.match(t, /carregarEditor\(data\);setPreview\(false\)/);
+  assert.match(t, /const editorDe=d=>/);
+});
+
+test("painel da estrutura recarrega quando a lista de apartamentos muda e ao abrir o editor", () => {
+  const t = ler("../components/CondominiumStructure.jsx");
+  assert.match(t, /versaoLista=0/);
+  assert.match(t, /useEffect\(\(\)=>\{if\(primeiraVersao\.current\)[^\n]*recarregarDados\(\);\},\[versaoLista\]\)/);
+  assert.match(t, /async function abrirEditor\(\)\{const d=await recarregarDados\(\)/);
+  assert.match(t, /async function conferir\(\)\{await recarregarDados\(\);/);
+  const a = ler("../pages/sindico/Apartamentos.jsx");
+  assert.match(a, /versaoLista=\{versaoLista\}/);
+  assert.match(a, /await carregar\(\); setVersaoLista\(\(v\) => v \+ 1\);/);
+});

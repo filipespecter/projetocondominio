@@ -38,6 +38,8 @@ function banco(aptos = [], settings = {}) {
     },
     apartmentContact: { groupBy: async ({ where }) => st.aptos.filter((a) => where.apartmentId.in.includes(a.id) && a.contacts > 0).map((a) => ({ apartmentId: a.id, _count: { _all: a.contacts } })) },
     auditLog: { create: async ({ data }) => { st.audits.push(data); } },
+    // Morador ativo = counts.residents (morador já removido não conta: counts.removedResidents).
+    resident: { findMany: async ({ where }) => st.aptos.filter((a) => where.apartmentId.in.includes(a.id) && (a.counts?.residents ?? 0) > 0).map((a) => ({ apartmentId: a.id })) },
   };
   return { st, db: { ...tx, $transaction: (fn) => fn(tx) } };
 }
@@ -61,11 +63,20 @@ test("estrutura não remove apartamento sem pedir; com removeEmpty só exclui os
     await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }]), db), (e) => e.statusCode === 409 && /manter todas as unidades/.test(e.message) && /A 102/.test(e.message));
     assert.deepEqual(ativos(st), ["101", "102"]);
   }
-  // Com removeEmpty: apartamento com qualquer dado continua barrado.
-  for (const extra of [{ counts: { residents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
-    const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, ...extra }]);
-    await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db), (e) => e.statusCode === 409 && /moradores ou registros/.test(e.message) && /A 102/.test(e.message), JSON.stringify(extra));
+  // Com removeEmpty: só morador ATIVO barra (regra de 20/12/2026, igual ao "Excluir" da lista).
+  {
+    const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, counts: { residents: 1 } }]);
+    await assert.rejects(saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db), (e) => e.statusCode === 409 && /moradores ativos/.test(e.message) && /A 102/.test(e.message));
     assert.deepEqual(ativos(st), ["101", "102"]);
+  }
+  // Morador já removido, encomendas, contatos, observações ou status: sai e fica arquivado com o histórico.
+  for (const extra of [{ counts: { removedResidents: 1 } }, { counts: { packages: 2 } }, { contacts: 1 }, { notes: "cadeirante" }, { status: "VACANT" }]) {
+    const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1, ...extra }]);
+    const r = await saveStructure(sindico, estrutura([{ floor: 1, numbers: ["101"] }], { removeEmpty: true }), db);
+    assert.deepEqual(ativos(st), ["101"], JSON.stringify(extra));
+    assert.equal(r.summary.removed, 1);
+    const arquivado = st.aptos.find((a) => a.number === "102");
+    assert.ok(arquivado.deletedAt, "fica arquivado, não apagado");
   }
   // Com removeEmpty e o apartamento vazio: sai da estrutura e é excluído.
   const { st, db } = banco([{ block: "A", number: "101", floor: 1 }, { block: "A", number: "102", floor: 1 }]);
@@ -116,10 +127,11 @@ test("desfazer é bloqueado quando um apartamento novo já recebeu morador", asy
   assert.deepEqual(ativos(st), ["101", "102"]);
 });
 
-test("somente o síndico desfaz; leitura marca apartamentos com dados", async () => {
-  const { db } = banco([{ block: "A", number: "101", floor: 1, counts: { visitors: 1 } }, { block: "A", number: "102", floor: 1 }]);
+test("somente o síndico desfaz; leitura marca apartamentos com morador ativo", async () => {
+  // 103 só tem visitas (histórico): não trava mais a exclusão pela estrutura.
+  const { db } = banco([{ block: "A", number: "101", floor: 1, counts: { residents: 1 } }, { block: "A", number: "102", floor: 1 }, { block: "A", number: "103", floor: 1, counts: { visitors: 1 } }]);
   await assert.rejects(undoStructure({ ...sindico, role: "MANAGER" }, db), (e) => e.statusCode === 403);
   const r = await readStructure(sindico, db);
-  assert.deepEqual(r.existingUnits.map((u) => [u.number, u.hasData]), [["101", true], ["102", false]]);
+  assert.deepEqual(r.existingUnits.map((u) => [u.number, u.hasData]), [["101", true], ["102", false], ["103", false]]);
   assert.equal((await apartmentsWithData([], db)).size, 0);
 });
