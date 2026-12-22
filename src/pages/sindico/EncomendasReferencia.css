@@ -33,6 +33,7 @@
 .ic-apartment-reference .ic-apartment-form :is(input:not([type=checkbox]):not([type=radio]),select){border:1px solid #c19aef!important;border-radius:11px!important;background:#f7f2fe!important;min-height:44px}
 .ic-apartment-reference .ic-apartment-reference-actions{padding:0;margin:20px 0 0!important;flex-wrap:wrap}.ic-apartment-reference-actions button{min-height:48px;flex:1 1 180px!important;border-radius:13px!important;font-size:1rem}.ic-apartment-reference-actions button:first-child{background:linear-gradient(110deg,#5020a2,#7435dc)!important;color:white!important}.ic-apartment-reference-actions button:last-child{background:transparent!important;color:#421976!important;border:1px solid #af85e2!important}
 @media(max-width:1050px){.ic-pkg-unit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.ic-pkg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-pkg-search{grid-column:1/-1}}
 @media(max-width:740px){.ic-pkg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-pkg-search{grid-column:1/-1}.ic-pkg-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ic-pkg-table,.ic-pkg-table tbody,.ic-pkg-table tr,.ic-pkg-table td{display:block}.ic-pkg-table tr{padding:9px}.ic-pkg-table tr+tr{border-top:1px solid var(--pkg-line)}.ic-pkg-table tr+tr td{border:0}.ic-pkg-table td{display:grid;grid-template-columns:minmax(68px,24%) minmax(0,1fr);align-items:start;gap:6px;padding:5px}.ic-pkg-table td::before{content:attr(data-label);color:#572486;font-weight:700;grid-column:1;grid-row:1 / span 4}}
 @media(max-width:480px){.ic-pkg-unit-grid,.ic-pkg-filters{grid-template-columns:minmax(0,1fr)}.ic-pkg-actions button{flex:1}.ic-pkg-actions{width:100%}.ic-pkg-metrics{gap:6px}.ic-pkg-metrics span{padding:6px 9px;font-size:.85rem}.ic-apartment-reference .ic-apartment-reference-hero{padding:12px!important}}
 .ic-pkg-table td[data-label="Aviso"] svg{color:#6723a4;vertical-align:-2px}.ic-pkg-table td[data-label="Aviso"] .ic-pkg-failed svg{color:inherit}.ic-pkg-row-actions .ic-package-messaging>button{display:inline-flex;align-items:center;gap:6px}.ic-pkg-action-menu small{flex:0 0 100%}.ic-pkg-closure summary svg{vertical-align:-4px;margin-right:5px;color:#6723a4}
@@ -48,3 +49,24 @@
 .ic-nocode-top button{border:1px solid #e4d6bd;background:#fff;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;color:#7a4a00}
 .ic-nocode td small{display:block;color:#6b6079;font-size:12px;margin-top:2px}
 .ic-apartment-reference .ic-apartment-form input:disabled{opacity:.72;cursor:not-allowed;color:#4b3d63}
+
+/* Tablet (21/12/2026): com o menu lateral aberto a tabela ficava espremida ("Morado r", "Rece bida em").
+   Os títulos não quebram no meio da palavra e, quando o espaço da tabela fica pequeno, cada encomenda
+   vira um cartão (mesmo layout do celular), medido pela largura da própria tabela. */
+.ic-pkg-table-wrap{container-type:inline-size}
+.ic-pkg-table th{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+.ic-pkg-row-actions .ic-package-messaging{border:0;padding:0;margin:0;background:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ic-pkg-row-actions{gap:8px}
+@container (max-width: 860px){
+  .ic-pkg-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ic-pkg-table,.ic-pkg-table tbody,.ic-pkg-table tr,.ic-pkg-table td{display:block}
+  .ic-pkg-table tr{padding:12px 10px}
+  .ic-pkg-table tr+tr{border-top:1px solid var(--pkg-line)}
+  .ic-pkg-table tr+tr td{border:0}
+  .ic-pkg-table td{display:grid;grid-template-columns:minmax(96px,22%) minmax(0,1fr);align-items:center;column-gap:10px;row-gap:2px;padding:5px 4px}
+  .ic-pkg-table td>small{margin-top:0}
+  .ic-pkg-table td::before{content:attr(data-label);color:#572486;font-weight:700;grid-column:1;grid-row:1;align-self:start;padding-top:2px}
+  .ic-pkg-table td>*{grid-column:2;justify-self:start;max-width:100%}
+  .ic-pkg-table td>.ic-pkg-row-actions{justify-self:stretch}
+  .ic-pkg-table td[data-label="Ações"] .ic-pkg-row-actions{justify-content:flex-start}
+}

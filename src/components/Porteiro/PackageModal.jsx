@@ -2,9 +2,11 @@ import {packageNotificationWarning} from "../../utils/packageNotificationStatus.
 import { notify } from "../GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
 import PackagePickupModal from "./PackagePickupModal.jsx";
+import PackageNoticeButton from "../PackageNoticeButton.jsx";
 import packageApi from "../../Services/packageApi.js";
 
 function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "", onClose }) {
+  const [avisoNovo, setAvisoNovo] = useState(null);
   const [encomendas, setEncomendas] = useState([]);
   const [morador, setMorador] = useState(null);
   const [tipo, setTipo] = useState("");
@@ -218,8 +220,10 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
       setAbaAtiva("pendentes");
       await carregarEncomendas();
 
+      // O cadastro não envia mensagem sozinho: já abre a conferência do aviso (WhatsApp, e-mail ou os dois).
       notify(
-        "Encomenda registrada e morador notificado.", "success");
+        "Encomenda registrada. Confira e envie o aviso ao morador.", "success");
+      if (received?.id) setAvisoNovo(received.id);
     } catch (error) {
       notify(
         error?.message ??
@@ -256,6 +260,9 @@ function PackageModal({ apartamento, apartmentIdSelecionado = null, rotulo = "",
 
   return (
     <div className="ic-modal-overlay" style={styles.overlay}>
+      {avisoNovo && (
+        <PackageNoticeButton key={avisoNovo} id={avisoNovo} autoOpen hideButton onDone={() => setAvisoNovo(null)} />
+      )}
       {baixa && (
         <PackagePickupModal
           method={baixa.method}

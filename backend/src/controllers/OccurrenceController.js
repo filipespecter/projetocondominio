@@ -260,6 +260,21 @@ class OccurrenceController {
     }
   }
 
+  async reply(req, res, next) {
+    try {
+      const data = await OccurrenceService.reply(
+        req.params.id,
+        req.user.condominiumId,
+        req.body?.message,
+        req.user,
+        requestContext(req)
+      );
+      return res.status(201).json({ success: true, message: "Resposta enviada.", data });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async resolve(req, res, next) {
     try {
       const data =

@@ -18,8 +18,8 @@ function OcorrenciasPorteiro() {
   const [abaAtiva,setAbaAtiva]=useState("encaminhadas");
   const typeBack={"Ocorrência":"OCCURRENCE","Reclamação":"COMPLAINT","Sugestão":"SUGGESTION","Solicitação":"REQUEST"};
   const priorityBack={"Baixa":"LOW","Média":"MEDIUM","Alta":"HIGH","Urgente":"URGENT"};
-  const statusFront={NEW:"Novo",FORWARDED:"Encaminhada",IN_REVIEW:"Ciente",IN_PROGRESS:"Em Tratamento",RESOLVED:"Resolvido",CLOSED:"Fechado",CANCELED:"Cancelado"};
-  function mapItem(i){return {...i,tipo:i.type==="COMPLAINT"?"Reclamação":i.type==="SUGGESTION"?"Sugestão":i.type==="REQUEST"?"Solicitação":"Ocorrência",tipoRegistro:i.type,categoria:i.category??"",prioridade:i.priority==="LOW"?"Baixa":i.priority==="HIGH"?"Alta":i.priority==="URGENT"?"Urgente":"Média",titulo:i.title??"",descricao:i.description??"",status:statusFront[i.status]??i.status,apartamento:rotuloUnidade(i.apartment)||(i.apartment?.number?`Apto ${i.apartment.number}`:""),origem:ORIGENS[i.origin]??"Registro",data:i.createdAt?new Date(i.createdAt).toLocaleDateString("pt-BR"):"",hora:i.createdAt?new Date(i.createdAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"",porteiroNome:i.createdBy?.name??"",turno:rotuloTurno(i.shift),plantao:i.dutyDate?new Date(String(i.dutyDate).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"",resolucao:i.resolution??""};}
+  const statusFront={NEW:"Novo",FORWARDED:"Encaminhada",IN_REVIEW:"Em Tratamento",IN_PROGRESS:"Em Tratamento",RESOLVED:"Resolvido",CLOSED:"Fechado",CANCELED:"Cancelado"};
+  function mapItem(i){return {...i,tipo:i.type==="COMPLAINT"?"Reclamação":i.type==="SUGGESTION"?"Sugestão":i.type==="REQUEST"?"Solicitação":"Ocorrência",tipoRegistro:i.type,categoria:i.category??"",prioridade:i.priority==="LOW"?"Baixa":i.priority==="HIGH"?"Alta":i.priority==="URGENT"?"Urgente":"Média",titulo:i.title??"",descricao:i.description??"",status:statusFront[i.status]??i.status,apartamento:rotuloUnidade(i.apartment)||(i.apartment?.number?`Apto ${i.apartment.number}`:""),origem:ORIGENS[i.origin]??"Registro",data:i.createdAt?new Date(i.createdAt).toLocaleDateString("pt-BR"):"",hora:i.createdAt?new Date(i.createdAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"",porteiroNome:i.createdBy?.name??"",turno:rotuloTurno(i.shift),plantao:i.dutyDate?new Date(String(i.dutyDate).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"",resolucao:i.resolution??"",cienteEm:i.readByManagerAt?new Date(i.readByManagerAt).toLocaleString("pt-BR"):"",respostasSindico:(i.replies??[]).filter(r=>!r.internal).map(r=>({id:r.id,texto:r.message,autor:r.author?.name??"Síndico",data:r.createdAt?new Date(r.createdAt).toLocaleString("pt-BR"):""}))};}
   async function carregar(){try{const data=await occurrenceApi.list();setOcorrencias((data??[]).map(mapItem));}catch(e){notify(e?.message??"Não foi possível carregar ocorrências.","error");}}
   useEffect(()=>{packageApi.apartmentsDirectory().then(a=>setApartamentos((a??[]).map(ap=>({id:ap.id,rotulo:rotuloUnidade(ap)||`Apto ${ap.number}`,bloco:String(ap.block??""),numero:String(ap.number??"")})).sort((x,y)=>x.bloco.localeCompare(y.bloco,"pt-BR",{numeric:true})||x.numero.localeCompare(y.numero,"pt-BR",{numeric:true})))).catch(()=>{});authApi.me().then(u=>setMeuId(u?.id??null)).catch(()=>{});},[]);
   useEffect(()=>{carregar();},[]);
@@ -454,9 +454,24 @@ function OcorrenciasPorteiro() {
                           <strong>
                             Situação atual:
                           </strong>{" "}
-                          encaminhada ao síndico e aguardando resolução.
+                          {item.status === "Em Tratamento"
+                            ? "o síndico está tratando esta ocorrência."
+                            : item.cienteEm
+                              ? `o síndico está ciente (desde ${item.cienteEm}) e ainda vai resolver.`
+                              : "encaminhada ao síndico e aguardando resolução."}
                         </div>
                       )}
+
+                    {item.respostasSindico?.length > 0 && (
+                      <div style={styles.resolvedBox}>
+                        <strong>Respostas do síndico</strong>
+                        {item.respostasSindico.map((r) => (
+                          <p key={r.id} style={styles.responseText}>
+                            <small>{r.autor} · {r.data}</small><br />{r.texto}
+                          </p>
+                        ))}
+                      </div>
+                    )}
 
                     {(item.status === "Resolvido" ||
                       item.status === "Resolvida") && (
@@ -465,13 +480,9 @@ function OcorrenciasPorteiro() {
                           Resolvida pelo síndico.
                         </strong>
 
-                        {item.respostasSindico?.length > 0 && (
+                        {item.resolucao && (
                           <p style={styles.responseText}>
-                            {
-                              item.respostasSindico[
-                                item.respostasSindico.length - 1
-                              ].texto
-                            }
+                            {item.resolucao}
                           </p>
                         )}
                       </div>

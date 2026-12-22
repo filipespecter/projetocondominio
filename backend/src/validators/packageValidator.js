@@ -352,8 +352,9 @@ export const confirmPickupSchema =
           "Credencial de retirada inválida."
         ),
 
+      // Legado: a retirada não depende mais do "morador principal" (21/12/2026).
       isPrimary:
-        z.boolean(),
+        z.boolean().optional().default(false),
 
       pickupResidentId:
         uuidSchema
@@ -396,8 +397,9 @@ export const confirmPickupSchema =
 export const manualPickupSchema =
   z
     .object({
+      // Legado: a retirada não depende mais do "morador principal" (21/12/2026).
       isPrimary:
-        z.boolean(),
+        z.boolean().optional().default(false),
 
       pickupResidentId:
         uuidSchema

@@ -3,3 +3,19 @@
 .ic-message-dialog textarea{width:100%;box-sizing:border-box;min-width:0;padding:10px;border:1px solid #cdb4e8;border-radius:10px;font:inherit;resize:vertical;background:#fff;color:#292036}
 .ic-message-preview{margin:12px 0;padding:12px;border:1px solid #e7d9f6;border-radius:12px;background:#faf7ff;overflow-wrap:anywhere}
 .ic-message-preview p{white-space:pre-wrap;margin:8px 0 0}
+
+/* Situação dos canais no aviso (21/12/2026): verde = disponível/enviado, laranja = pendente/indisponível. */
+.ic-notice-channels { list-style: none; margin: 8px 0; padding: 10px 12px; display: grid; gap: 6px; border-radius: 12px; background: var(--ic-primary-soft-3, #f6f3ff); }
+.ic-notice-channels li { display: block; position: relative; padding-left: 20px; line-height: 1.45; font-size: 0.92rem; }
+.ic-notice-channels li > .ic-notice-dot { position: absolute; left: 2px; top: 5px; transform: none; }
+.ic-notice-channels li strong { margin-right: 4px; }
+.ic-notice-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); transform: translateY(1px); }
+.ic-notice-channels li.ok .ic-notice-dot, .ic-notice-status.ok .ic-notice-dot { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+.ic-notice-status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.85rem; white-space: nowrap; }
+.ic-notice-status.ok { color: #15803d; }
+.ic-notice-status.warn { color: #b45309; }
+.ic-notice-legend { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ic-notice-dot.ok { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+.ic-package-messaging .ic-notice-status { margin-right: 8px; }
+.ic-message-dialog ul.ic-notice-channels > li { display: block; padding: 0 0 0 20px; margin: 0; border: 0; background: none; border-radius: 0; }
+.ic-message-dialog ul.ic-notice-channels > li > strong { display: inline; }

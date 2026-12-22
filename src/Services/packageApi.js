@@ -109,9 +109,10 @@ const packageApi = {
     return unwrap(await api.get(`/v1/packages/${id}/delivery-proof`));
   },
 
-  async remove(id) {
+  async remove(id, justification = null) {
     return api.delete(
-      `/v1/packages/${id}`
+      `/v1/packages/${id}`,
+      justification ? { body: { justification } } : undefined
     );
   },
 

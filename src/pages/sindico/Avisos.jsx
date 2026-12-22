@@ -220,6 +220,21 @@ function Avisos() {
       respostaSindico:
         item.resolution ??
         "",
+      // 22/12/2026: código da situação para decidir quais ações aparecem,
+      // "ciente" (lida pelo síndico) e as respostas já enviadas.
+      statusCodigo: item.status,
+      cienteEm: item.readByManagerAt
+        ? new Date(item.readByManagerAt).toLocaleString("pt-BR")
+        : "",
+      respostas: (item.replies ?? []).map((r) => ({
+        id: r.id,
+        texto: r.message,
+        autor: r.author?.name ?? "Síndico",
+        data: r.createdAt ? new Date(r.createdAt).toLocaleString("pt-BR") : "",
+      })),
+      resolvidoEm: item.resolvedAt
+        ? new Date(item.resolvedAt).toLocaleString("pt-BR")
+        : "",
     };
   }
 
@@ -483,9 +498,10 @@ function Avisos() {
         "Ciente"
       ) {
         await occurrenceApi
-          .markReadManager?.(
+          .markReadManager(
             item.id
           );
+        notify("Marcado como ciente.", "success");
       } else if (
         novoStatus ===
         "Em Tratamento"
@@ -544,13 +560,11 @@ function Avisos() {
     }
 
     try {
-      await occurrenceApi
-        .resolve(
-          item.id,
-          texto
-        );
+      // Responder não resolve: a ocorrência continua aberta até o síndico clicar em "Resolver".
+      await occurrenceApi.reply(item.id, texto);
 
       limparResposta(item.id);
+      notify("Resposta enviada. Quem registrou a ocorrência foi avisado.", "success");
       await carregarCentral();
     } catch (error) {
       notify(
@@ -611,10 +625,10 @@ function Avisos() {
     <section className="ic-nov-card">
       <div className="ic-pkg-tabs">{[[false,"Avisos publicados"],[true,"Comunicações recebidas"]].map(([value,label])=><button key={label} type="button" aria-pressed={received===value} onClick={()=>{setReceived(value);setFiltroCategoria("Todas");}}>{label} ({avisos.filter(a=>value?a.categoria!=="Aviso":a.categoria==="Aviso"&&a.status!=="Rascunho").length})</button>)}</div>
       <div className="ic-pkg-filters"><label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar avisos" placeholder="Buscar por título ou mensagem..." value={busca} onChange={e=>setBusca(e.target.value)}/></label><select aria-label="Categoria" value={filtroCategoria} onChange={e=>setFiltroCategoria(e.target.value)}><option value="Todas">Todas as categorias</option>{[...new Set(avisos.filter(a=>received?a.categoria!=="Aviso":a.categoria==="Aviso").map(a=>a.categoria))].map(v=><option key={v}>{v}</option>)}</select><select aria-label="Prioridade" value={filtroPrioridade} onChange={e=>setFiltroPrioridade(e.target.value)}><option value="Todas">Todas as prioridades</option>{["Alta","Média","Baixa","Urgente"].map(v=><option key={v}>{v}</option>)}</select></div>
-      <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Título</th><th>{received?"Origem":"Destinatário"}</th><th>Prioridade</th><th>Data</th><th>Ações</th></tr></thead><tbody>{rows.map(aviso=>{
+      <div className="ic-pkg-table-wrap"><table className="ic-pkg-table ic-avisos-table"><thead><tr><th>Título</th><th>{received?"Origem":"Destinatário"}</th><th>Prioridade</th><th>Data</th><th>Ações</th></tr></thead><tbody>{rows.map(aviso=>{
         const priority=corPrioridade(aviso.prioridade),apt=apartamentos.find(a=>a.id===aviso.apartamentoId);
         const target=aviso.publico==="Um morador"?destinatarios.find(r=>r.user?.id===aviso.recipientUserId)?.user?.name||"Um morador":aviso.publico==="Apartamento"&&apt?`Bloco ${apt.block??"—"} · Apartamento ${apt.number}`:aviso.publico;
-        return <tr key={aviso.id}><td data-label="Título"><span className="ic-pkg-description"><FiCalendar/><strong>{aviso.titulo}</strong></span><small>{aviso.descricao}</small></td><td data-label="Destinatário / origem">{received?aviso.origem:target}</td><td data-label="Prioridade"><span className="ic-pkg-tag" style={{background:priority.background,color:priority.color}}>{priority.label}</span></td><td data-label="Data">{aviso.data}<small>{aviso.status}</small></td><td data-label="Ações"><details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary>{received?<div><textarea aria-label="Resposta" value={textoResposta(aviso.id)} onChange={e=>definirResposta(aviso.id,e.target.value)}/><button onClick={()=>responderItem(aviso)}>Responder</button><button onClick={()=>atualizarStatus(aviso,"Ciente")}>Ciente</button><button onClick={()=>atualizarStatus(aviso,"Em Tratamento")}>Em tratamento</button><button onClick={()=>atualizarStatus(aviso,"Resolvido")}>Resolver</button></div>:<div><button onClick={()=>editarAviso(aviso)}>Editar</button><button onClick={()=>excluirAviso(aviso.id)}>Excluir</button></div>}</details></td></tr>;
+        return <tr key={aviso.id}><td data-label="Título"><span className="ic-pkg-description"><FiCalendar/><strong>{aviso.titulo}</strong></span><small>{aviso.descricao}</small>{received&&<HistoricoOcorrencia aviso={aviso}/>}</td><td data-label="Destinatário / origem" className="ic-occ-nowrap">{received?aviso.origem:target}</td><td data-label="Prioridade" className="ic-occ-nowrap"><span className="ic-pkg-tag" style={{background:priority.background,color:priority.color}}>{priority.label}</span></td><td data-label="Data">{aviso.data}<small>{aviso.status}</small>{received&&aviso.cienteEm&&!["RESOLVED","CLOSED","CANCELED"].includes(aviso.statusCodigo)&&<small className="ic-occ-ciente">✓ Ciente</small>}</td><td data-label="Ações"><details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary>{received?<AcoesOcorrencia aviso={aviso} texto={textoResposta(aviso.id)} onTexto={v=>definirResposta(aviso.id,v)} onResponder={()=>responderItem(aviso)} onStatus={st=>atualizarStatus(aviso,st)}/>:<div><button onClick={()=>editarAviso(aviso)}>Editar</button><button onClick={()=>excluirAviso(aviso.id)}>Excluir</button></div>}</details></td></tr>;
       })}</tbody></table>{!rows.length&&<p className="ic-pkg-empty">Nenhum registro encontrado.</p>}</div>
     </section>
       {mostrarModal && (
@@ -1444,3 +1458,43 @@ const styles = {
 };
 
 export default Avisos;
+
+// Ações da ocorrência conforme a situação (22/12/2026): só aparece o que pode ser feito.
+// Aberta: Responder, Ciente (se ainda não marcou), Em tratamento (se ainda é nova) e Resolver.
+// Resolvida/encerrada: sem botões, só o resumo.
+const ABERTAS = ["NEW", "FORWARDED", "IN_REVIEW", "IN_PROGRESS"];
+export function acoesPermitidas(aviso) {
+  const aberta = ABERTAS.includes(aviso.statusCodigo);
+  return {
+    aberta,
+    responder: aberta,
+    ciente: aberta && !aviso.cienteEm,
+    emTratamento: ["NEW", "FORWARDED"].includes(aviso.statusCodigo),
+    resolver: aberta,
+  };
+}
+
+function AcoesOcorrencia({ aviso, texto, onTexto, onResponder, onStatus }) {
+  const a = acoesPermitidas(aviso);
+  if (!a.aberta) {
+    return <div className="ic-occ-fechada"><strong>{aviso.status}</strong>{aviso.resolvidoEm && <small>em {aviso.resolvidoEm}</small>}{aviso.respostaSindico && <small>Resolução: {aviso.respostaSindico}</small>}</div>;
+  }
+  return <div className="ic-occ-acoes">
+    <textarea aria-label="Resposta ou resolução" placeholder="Escreva a resposta ou a resolução…" value={texto} onChange={e => onTexto(e.target.value)} />
+    <div className="ic-occ-botoes">
+      <button type="button" className="primario" onClick={onResponder}>Responder</button>
+      {a.ciente ? <button type="button" onClick={() => onStatus("Ciente")}>Ciente</button> : <span className="ic-occ-ok">✓ Ciente</span>}
+      {a.emTratamento && <button type="button" onClick={() => onStatus("Em Tratamento")}>Em tratamento</button>}
+      <button type="button" onClick={() => onStatus("Resolvido")}>Resolver</button>
+    </div>
+    <small>“Responder” envia a mensagem e mantém a ocorrência aberta. “Resolver” encerra com o texto acima como resolução.</small>
+  </div>;
+}
+
+function HistoricoOcorrencia({ aviso }) {
+  if (!aviso.respostas?.length && !aviso.cienteEm) return null;
+  return <div className="ic-occ-historico">
+    {aviso.cienteEm && <small>✓ Ciente em {aviso.cienteEm}</small>}
+    {aviso.respostas?.map(r => <p key={r.id}><strong>{r.autor}</strong> <span>{r.data}</span><br />{r.texto}</p>)}
+  </div>;
+}

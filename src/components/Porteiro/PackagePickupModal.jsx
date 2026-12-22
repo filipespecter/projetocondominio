@@ -30,11 +30,9 @@ function PackagePickupModal({
   const [pickupNote, setPickupNote] = useState("");
   const [deliveryProofName, setDeliveryProofName] = useState("");
 
-  const [isPrimary, setIsPrimary] =
-    useState(true);
-  const [nonPrimaryType, setNonPrimaryType] =
-    useState("DEPENDENT");
-  const [pickupResidentId, setPickupResidentId] =
+  // Quem retira: id de um morador do apartamento ou "OTHER" (21/12/2026: qualquer
+  // morador ou quem tiver o código pode retirar; não existe mais "só o principal").
+  const [quemRetira, setQuemRetira] =
     useState("");
 
   const [thirdParty, setThirdParty] =
@@ -45,16 +43,17 @@ function PackagePickupModal({
       apartment: "",
     });
 
-  const dependents =
+  const moradoresDaUnidade =
     useMemo(
-      () =>
-        (validated?.residents ?? [])
-          .filter(
-            (resident) =>
-              !resident.isPrimary
-          ),
+      () => validated?.residents ?? [],
       [validated]
     );
+
+  // Um só morador na unidade: já vem escolhido (o porteiro pode trocar).
+  useEffect(() => {
+    if (moradoresDaUnidade.length === 1 && !quemRetira) setQuemRetira(moradoresDaUnidade[0].id);
+    if (validated && moradoresDaUnidade.length === 0 && !quemRetira) setQuemRetira("OTHER");
+  }, [moradoresDaUnidade, validated, quemRetira]);
 
   const packageRecord =
     validated?.package ??
@@ -66,9 +65,7 @@ function PackagePickupModal({
       setLoading(true);
       const data = await packageApi.manualPickupInfo(id);
       setValidated(data);
-      setIsPrimary(true);
-      setNonPrimaryType("DEPENDENT");
-      setPickupResidentId("");
+      setQuemRetira("");
     } catch (error) {
       notify(error?.message ?? "Não foi possível abrir esta encomenda.", "error");
     } finally {
@@ -120,11 +117,7 @@ function PackagePickupModal({
       }
       setCredential(normalized);
       setValidated(data);
-      setIsPrimary(true);
-      setNonPrimaryType(
-        "DEPENDENT"
-      );
-      setPickupResidentId("");
+      setQuemRetira("");
     } catch (error) {
       notify(
         error?.message ??
@@ -157,7 +150,6 @@ function PackagePickupModal({
     const payload = {
       method,
       value: credential,
-      isPrimary,
       pickupResidentId: null,
       withdrawnBy: null,
       withdrawnDocument: null,
@@ -166,58 +158,39 @@ function PackagePickupModal({
       deliveryProofImageDataUrl,
     };
 
-    if (!isPrimary) {
-      if (
-        nonPrimaryType ===
-        "DEPENDENT"
-      ) {
-        if (!pickupResidentId) {
-          notify(
-            "Selecione o dependente que está retirando.", "error");
-          return;
-        }
+    if (!quemRetira) {
+      notify("Escolha quem está retirando a encomenda.", "error");
+      return;
+    }
 
-        payload.pickupResidentId =
-          pickupResidentId;
-      } else {
-        if (
-          thirdParty.name
-            .trim()
-            .length < 3 ||
-          thirdParty.document
-            .trim()
-            .length < 5 ||
-          !thirdParty.block
-            .trim() ||
-          !thirdParty.apartment
-            .trim()
-        ) {
-          notify(
-            "Informe nome completo, documento, bloco e apartamento de quem está retirando.", "error");
-          return;
-        }
-
-        payload.withdrawnBy =
-          thirdParty.name.trim();
-
-        payload.withdrawnDocument =
-          thirdParty.document.trim();
-
-        payload.withdrawnResidentBlock =
-          thirdParty.block.trim();
-
-        payload.withdrawnResidentApartment =
-          thirdParty.apartment.trim();
+    if (quemRetira !== "OTHER") {
+      payload.pickupResidentId = quemRetira;
+    } else {
+      const nome = thirdParty.name.trim().replace(/\s+/g, " ");
+      const documento = thirdParty.document.replace(/[^0-9A-Za-z]/g, "");
+      if (nome.split(" ").filter((parte) => parte.length >= 2).length < 2) {
+        notify("Informe o nome e o sobrenome de quem está retirando.", "error");
+        return;
       }
+      if (manual && !documento) {
+        notify("Sem código, informe o documento de quem está retirando.", "error");
+        return;
+      }
+      if (documento && documento.length < 5) {
+        notify("Informe um documento válido (CPF, RG ou outro com pelo menos 5 dígitos).", "error");
+        return;
+      }
+      payload.withdrawnBy = nome;
+      payload.withdrawnDocument = thirdParty.document.trim() || null;
+      payload.withdrawnResidentBlock = thirdParty.block.trim() || null;
+      payload.withdrawnResidentApartment = thirdParty.apartment.trim() || null;
     }
 
     if (pickupNote.trim()) payload.pickupNote = pickupNote.trim();
     if (manual) {
-      const quem = isPrimary
-        ? validated?.residents?.find((r) => r.isPrimary)?.name ?? "morador principal"
-        : nonPrimaryType === "DEPENDENT"
-          ? dependents.find((r) => r.id === pickupResidentId)?.name ?? "dependente"
-          : thirdParty.name.trim();
+      const quem = quemRetira === "OTHER"
+        ? thirdParty.name.trim()
+        : moradoresDaUnidade.find((r) => r.id === quemRetira)?.name ?? "morador";
       const ok = await confirmDialog(
         `Confirmar a retirada SEM CÓDIGO da encomenda do apartamento ${apartmentLabel}?\n\nRetirado por: ${quem}\nMotivo: ${manualReason.trim()}\n\nA baixa fica registrada no histórico da portaria e no relatório do síndico.`,
         { title: "Retirada sem código", confirmText: "Sim, dar baixa", cancelText: "Cancelar" }
@@ -228,7 +201,6 @@ function PackagePickupModal({
       setLoading(true);
       const updated = manual
         ? await packageApi.confirmManualPickup(packageRecord.id, {
-            isPrimary: payload.isPrimary,
             pickupResidentId: payload.pickupResidentId,
             withdrawnBy: payload.withdrawnBy,
             withdrawnDocument: payload.withdrawnDocument,
@@ -444,187 +416,64 @@ function PackagePickupModal({
             </div>
 
             <div style={styles.question}>
-              <label style={styles.label}>
-                Retirado pelo morador principal?
+              <label style={styles.label} htmlFor="ic-quem-retira">
+                Quem está retirando?
               </label>
 
-              <div style={styles.choiceRow}>
-                <button
-                  type="button"
-                  style={{
-                    ...styles.choice,
-                    ...(isPrimary
-                      ? styles.choiceActive
-                      : {}),
-                  }}
-                  onClick={() =>
-                    setIsPrimary(true)
-                  }
-                >
-                  Sim
-                </button>
+              <select
+                id="ic-quem-retira"
+                value={quemRetira}
+                onChange={(event) => setQuemRetira(event.target.value)}
+                style={styles.input}
+              >
+                <option value="">Selecione</option>
+                {moradoresDaUnidade.map((resident) => (
+                  <option key={resident.id} value={resident.id}>
+                    {resident.name}
+                    {resident.document ? ` • ${resident.document}` : ""}
+                  </option>
+                ))}
+                <option value="OTHER">Outra pessoa (não cadastrada)</option>
+              </select>
 
-                <button
-                  type="button"
-                  style={{
-                    ...styles.choice,
-                    ...(!isPrimary
-                      ? styles.choiceActive
-                      : {}),
-                  }}
-                  onClick={() =>
-                    setIsPrimary(false)
-                  }
-                >
-                  Não
-                </button>
-              </div>
+              <small style={styles.hint}>
+                {manual
+                  ? "Sem código: informe quem está retirando e o motivo. Os moradores da unidade são avisados da baixa."
+                  : "Quem apresentou o QR ou o código pode retirar: qualquer morador da unidade ou outra pessoa."}
+              </small>
             </div>
 
-            {isPrimary ? (
-              <div style={styles.personCard}>
-                <span style={styles.personType}>
-                  Morador principal
-                </span>
-
-                <strong style={styles.personName}>
-                  {
-                    validated.residents?.find(
-                      (resident) =>
-                        resident.isPrimary
-                    )?.name ??
-                    "Morador principal não encontrado"
-                  }
-                </strong>
-              </div>
-            ) : (
-              <>
-                <label style={styles.label}>
-                  Quem está retirando?
-                </label>
-
-                <select
-                  value={nonPrimaryType}
-                  onChange={(event) =>
-                    setNonPrimaryType(
-                      event.target.value
-                    )
-                  }
+            {quemRetira === "OTHER" && (
+              <div style={styles.thirdPartyGrid}>
+                <input
+                  aria-label="Nome de quem está retirando"
+                  placeholder="Nome e sobrenome *"
+                  value={thirdParty.name}
+                  onChange={(event) => setThirdParty({ ...thirdParty, name: event.target.value })}
                   style={styles.input}
-                >
-                  <option value="DEPENDENT">
-                    Dependente cadastrado
-                  </option>
-
-                  <option value="OTHER">
-                    Outra pessoa
-                  </option>
-                </select>
-
-                {nonPrimaryType ===
-                "DEPENDENT" ? (
-                  <div style={styles.question}>
-                    <label style={styles.label}>
-                      Dependente do apartamento
-                    </label>
-
-                    <select
-                      value={pickupResidentId}
-                      onChange={(event) =>
-                        setPickupResidentId(
-                          event.target.value
-                        )
-                      }
-                      style={styles.input}
-                    >
-                      <option value="">
-                        Selecione
-                      </option>
-
-                      {dependents.map(
-                        (resident) => (
-                          <option
-                            key={resident.id}
-                            value={resident.id}
-                          >
-                            {resident.name}
-                            {resident.document
-                              ? ` • ${resident.document}`
-                              : ""}
-                          </option>
-                        )
-                      )}
-                    </select>
-
-                    {dependents.length ===
-                      0 && (
-                      <div style={styles.warning}>
-                        Nenhum dependente cadastrado nesta unidade.
-                        Cadastre-o no módulo Moradores ou escolha
-                        “Outra pessoa”.
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div style={styles.thirdPartyGrid}>
-                    <input
-                      placeholder="Nome completo"
-                      value={thirdParty.name}
-                      onChange={(event) =>
-                        setThirdParty({
-                          ...thirdParty,
-                          name:
-                            event.target
-                              .value,
-                        })
-                      }
-                      style={styles.input}
-                    />
-
-                    <input
-                      placeholder="Documento"
-                      value={thirdParty.document}
-                      onChange={(event) =>
-                        setThirdParty({
-                          ...thirdParty,
-                          document:
-                            event.target
-                              .value,
-                        })
-                      }
-                      style={styles.input}
-                    />
-
-                    <input
-                      placeholder="Bloco onde reside"
-                      value={thirdParty.block}
-                      onChange={(event) =>
-                        setThirdParty({
-                          ...thirdParty,
-                          block:
-                            event.target
-                              .value,
-                        })
-                      }
-                      style={styles.input}
-                    />
-
-                    <input
-                      placeholder="Apartamento onde reside"
-                      value={thirdParty.apartment}
-                      onChange={(event) =>
-                        setThirdParty({
-                          ...thirdParty,
-                          apartment:
-                            event.target
-                              .value,
-                        })
-                      }
-                      style={styles.input}
-                    />
-                  </div>
-                )}
-              </>
+                />
+                <input
+                  aria-label="Documento de quem está retirando"
+                  placeholder={manual ? "Documento (CPF/RG) *" : "Documento (opcional)"}
+                  value={thirdParty.document}
+                  onChange={(event) => setThirdParty({ ...thirdParty, document: event.target.value })}
+                  style={styles.input}
+                />
+                <input
+                  aria-label="Bloco onde reside (opcional)"
+                  placeholder="Bloco onde reside (opcional)"
+                  value={thirdParty.block}
+                  onChange={(event) => setThirdParty({ ...thirdParty, block: event.target.value })}
+                  style={styles.input}
+                />
+                <input
+                  aria-label="Apartamento onde reside (opcional)"
+                  placeholder="Apartamento onde reside (opcional)"
+                  value={thirdParty.apartment}
+                  onChange={(event) => setThirdParty({ ...thirdParty, apartment: event.target.value })}
+                  style={styles.input}
+                />
+              </div>
             )}
 
 {manual && (
@@ -899,7 +748,10 @@ const styles = {
     fontSize: "12px",
   },
 
+  hint: { display: "block", marginTop: "6px", color: "var(--ic-text-muted, #64748b)", fontSize: "12px", lineHeight: 1.4 },
+
   thirdPartyGrid: {
+    marginTop: "10px",
     display: "grid",
     gridTemplateColumns:
       "repeat(auto-fit,minmax(220px,1fr))",
