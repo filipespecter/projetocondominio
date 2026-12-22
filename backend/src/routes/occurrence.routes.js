@@ -282,6 +282,23 @@ occurrenceRoutes.patch(
 );
 
 /**
+ * POST /api/v1/occurrences/:id/replies
+ *
+ * Resposta do síndico (não resolve a ocorrência).
+ */
+occurrenceRoutes.post(
+  "/:id/replies",
+  administrativeRoles,
+  validateOccurrenceId,
+  (req, res, next) =>
+    OccurrenceController.reply(
+      req,
+      res,
+      next
+    )
+);
+
+/**
  * PATCH /api/v1/occurrences/:id/read-manager
  *
  * Marca como lida pela administração.

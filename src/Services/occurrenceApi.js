@@ -10,6 +10,7 @@ const occurrenceApi={
   async resolve(id,resolution){return unwrap(await api.patch(`/v1/occurrences/${id}/resolve`,{resolution}));},
   async cancel(id){return unwrap(await api.patch(`/v1/occurrences/${id}/cancel`,{}));},
   async markReadDoorman(id){return unwrap(await api.patch(`/v1/occurrences/${id}/read-doorman`,{}));},
+  async reply(id,message){return unwrap(await api.post(`/v1/occurrences/${id}/replies`,{message}));},
   async markReadManager(id){return unwrap(await api.patch(`/v1/occurrences/${id}/read-manager`,{}));},
 };
 export default occurrenceApi;

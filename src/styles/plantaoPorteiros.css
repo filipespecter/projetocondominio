@@ -80,3 +80,19 @@
   .ic-plt-exports { width: 100%; }
   .ic-plt-export { flex: 1; justify-content: center; }
 }
+
+/* Tablet (21/12/2026): as regras acima olham a largura da tela, mas com o menu lateral aberto o
+   painel fica bem mais estreito e os botões de período eram espremidos numa coluna. Aqui a
+   referência é a largura do próprio painel. */
+.ic-plt { container-type: inline-size; }
+@container (max-width: 1100px) {
+  .ic-plt-filtros { grid-template-columns: 1fr 1fr; }
+  .ic-plt-filtros > :nth-child(2) { grid-column: 1 / -1; }
+  .ic-plt-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 640px) {
+  .ic-plt-filtros { grid-template-columns: 1fr; }
+  .ic-plt-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ic-plt-exports { width: 100%; }
+  .ic-plt-export { flex: 1; justify-content: center; }
+}

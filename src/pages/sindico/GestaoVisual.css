@@ -9,3 +9,30 @@
 @media(max-width:1000px){.ic-nov-notice-layout{grid-template-columns:minmax(0,1fr)}.ic-nov-notice-editor{grid-row:1}}
 
 .ic-nov-targets{display:flex;flex-wrap:wrap;gap:6px}.ic-nov-targets button{flex:1 1 110px}
+
+/* Avisos › Comunicações recebidas (22/12/2026) */
+.ic-avisos-table th{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+.ic-avisos-table .ic-occ-nowrap{white-space:nowrap;overflow-wrap:normal}
+.ic-occ-acoes{display:grid;gap:8px;min-width:260px}
+.ic-occ-acoes textarea{width:100%;min-height:64px;resize:vertical;border:1px solid #d9c8f3;border-radius:10px;padding:8px 10px;font:inherit}
+.ic-occ-botoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ic-occ-botoes button{border:1px solid #d9c8f3;background:#fff;color:#4c1d95;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}
+.ic-occ-botoes button.primario{background:#6d28d9;border-color:#6d28d9;color:#fff}
+.ic-occ-acoes>small{color:#6b7280;line-height:1.35}
+.ic-occ-ok,.ic-occ-ciente{color:#15803d;font-weight:700}
+.ic-occ-ok{font-size:.85rem;padding:0 4px}
+.ic-occ-fechada{display:grid;gap:2px;color:#15803d}
+.ic-occ-fechada small{color:#4b5563}
+.ic-occ-historico{margin-top:8px;display:grid;gap:6px}
+.ic-occ-historico p{margin:0;padding:8px 10px;border-radius:10px;background:#f5f0ff;border-left:3px solid #7c3aed;font-size:.88rem;line-height:1.4}
+.ic-occ-historico p span{color:#6b7280;font-size:.8rem}
+.ic-occ-historico small{color:#15803d;font-weight:700}
+.ic-avisos-table td{overflow-wrap:normal;word-break:normal}
+.ic-avisos-table td[data-label="Título"]{min-width:200px}
+.ic-avisos-table td[data-label="Data"]{min-width:104px}
+.ic-avisos-table td[data-label="Data"] small{display:block}
+.ic-avisos-table td[data-label="Ações"]{width:38%}
+@media (min-width:741px) and (max-width:1180px){
+  .ic-avisos-table td[data-label="Ações"]{width:auto}
+  .ic-occ-acoes{min-width:200px}
+}

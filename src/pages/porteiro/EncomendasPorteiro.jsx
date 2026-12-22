@@ -325,7 +325,7 @@ function EncomendasPorteiro() {
             <header>
               <div>
                 <h2>Avisos de encomendas pendentes</h2>
-                <p>O cadastro não envia mensagens. Confira os dados e confirme cada envio.</p>
+                <p>Confira os dados e confirme cada envio. <span className="ic-notice-legend"><span className="ic-notice-dot ok" aria-hidden="true" /> enviado · <span className="ic-notice-dot" aria-hidden="true" /> não enviado</span></p>
               </div>
               <span className="ic-por-count">{aguardandoAviso.length}</span>
             </header>
@@ -340,7 +340,7 @@ function EncomendasPorteiro() {
                       <strong>{e.descricao || e.description || e.tipo || "Encomenda"}</strong>
                       <span>{e.unidade || `Apto ${e.apartamento || "-"}`} · recebida {dataHora(e.receivedAt ?? e.createdAt)}</span>
                     </div>
-                    <PackageNoticeButton id={e.id} compact />
+                    <PackageNoticeButton id={e.id} compact showStatus />
                   </li>
                 ))}
               </ul>

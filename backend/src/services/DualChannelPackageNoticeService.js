@@ -7,6 +7,7 @@ import { signNotice, verifyNotice } from "../utils/noticeConfirmation.js";
 import { normalizeWhatsAppPhone } from "../utils/MessagingSecrets.js";
 import { ApiError } from "../utils/ApiError.js";
 import CommunicationService from "./CommunicationService.js";
+import TenantMessagingService from "./TenantMessagingService.js";
 
 export function noticeRecipients(data) {
   const list = [
@@ -22,14 +23,23 @@ export function noticeRecipients(data) {
 const apartmentLabelFor = apartment => `${apartment.block ? "Bloco " + apartment.block + ", " : ""}Apto ${apartment.number}`;
 
 export class DualChannelPackageNoticeService {
-  constructor(db = prisma, communication = CommunicationService, source = noticeData) { this.db = db; this.communication = communication; this.source = source; }
+  constructor(db = prisma, communication = CommunicationService, source = noticeData, messaging = db === prisma ? TenantMessagingService : null) { this.db = db; this.communication = communication; this.source = source; this.messaging = messaging; }
   fingerprint(data, recipients) { return crypto.createHash("sha256").update(JSON.stringify([data.fingerprint, recipients])).digest("hex"); }
   async preview(user, id) {
     const data = await this.source(user, id), recipients = noticeRecipients(data);
     const confirmation = signNotice({ userId: user.id, condominiumId: user.condominiumId, id, fingerprint: this.fingerprint(data, recipients), expires: Date.now() + 5 * 60000 }, env.JWT_ACCESS_SECRET);
     const condo = await this.db.condominium.findUnique({ where: { id: user.condominiumId }, select: { name: true } });
+    // Diz à tela quais canais podem ser usados e por quê (21/12/2026): WhatsApp só com a conexão do
+    // condomínio ativa e para quem o síndico autorizou no cadastro; e-mail para quem tem e-mail.
+    let whatsappConnected = null;
+    try { const status = await this.messaging?.operationalStatus?.(user.condominiumId); if (status) whatsappConnected = status.channel === "WHATSAPP" && status.ready === true; } catch { whatsappConnected = null; }
+    const people = [...data.residents.map(r => ({ key: `resident:${r.id}`, name: r.user.name, optIn: r.whatsappOptIn, hasPhone: Boolean(r.user.phone), hasEmail: Boolean(r.user.email?.trim()) })),
+      ...data.contacts.filter(c => c.receiveNotices).map(c => ({ key: `contact:${c.id}`, name: c.name, optIn: c.whatsappOptIn, hasPhone: Boolean(c.phone), hasEmail: Boolean(c.email?.trim()) }))];
+    const availability = recipients.map(r => { const p = people.find(x => x.key === r.key) || {};
+      return { key: r.key, name: r.name, email: Boolean(r.email), whatsapp: Boolean(r.phone), whatsappStatus: r.phone ? null : !p.optIn ? "NOT_AUTHORIZED" : !p.hasPhone ? "NO_PHONE" : "INVALID_PHONE", emailStatus: r.email ? null : "NO_EMAIL" }; });
     return { confirmation, condominiumName: condo?.name || "Condomínio", apartment: apartmentLabelFor(data.pkg.apartment), type: data.pkg.type, description: data.pkg.description, carrier: data.pkg.carrier, receivedAt: data.pkg.receivedAt,
       recipients: recipients.map(({ key, name, email, phone, canPickup }) => ({ key, name, email, phone, canPickup })),
+      whatsappConnected, availability,
       defaultMode: "BOTH", message: "WhatsApp e e-mail usam a mesma credencial de retirada. Contatos sem autorização de retirada recebem somente o aviso." };
   }
   async history(user,id) {

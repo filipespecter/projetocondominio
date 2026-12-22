@@ -2,13 +2,58 @@ import { useEffect, useRef, useState } from "react";
 import api from "../Services/api.js";
 import "./PackageMessaging.css";
 const unwrap = r => r.data?.data ?? r.data;
-export default function PackageNoticeButton({ id, compact = false, icon = null }) {
+// Situação de cada canal para a unidade (21/12/2026): mostra ao porteiro/síndico por que um canal
+// não pode ser usado, em vez de simplesmente não aparecer a opção.
+export function canaisDisponiveis(preview) {
+  if (!preview) return { whatsapp: false, email: false, whatsappTexto: "", emailTexto: "" };
+  const pessoas = preview.availability || (preview.recipients || []).map(r => ({ name: r.name, whatsapp: Boolean(r.phone), email: Boolean(r.email), whatsappStatus: r.phone ? null : "NOT_AUTHORIZED", emailStatus: r.email ? null : "NO_EMAIL" }));
+  const nomes = lista => lista.map(p => p.name).join(", ");
+  const conectado = preview.whatsappConnected !== false;
+  const comWhats = pessoas.filter(p => p.whatsapp), comEmail = pessoas.filter(p => p.email);
+  const semAutorizacao = pessoas.filter(p => p.whatsappStatus === "NOT_AUTHORIZED"), semTelefone = pessoas.filter(p => p.whatsappStatus === "NO_PHONE" || p.whatsappStatus === "INVALID_PHONE");
+  const whatsapp = conectado && comWhats.length > 0, email = comEmail.length > 0;
+  let whatsappTexto;
+  if (!pessoas.length) whatsappTexto = "nenhum morador ou contato ativo nesta unidade.";
+  else if (!conectado) whatsappTexto = "o WhatsApp do condomínio não está conectado. Use o e-mail.";
+  else if (whatsapp) whatsappTexto = `disponível para ${nomes(comWhats)}.` + (semAutorizacao.length ? ` O síndico não cadastrou ${nomes(semAutorizacao)} para receber WhatsApp.` : "");
+  else if (semAutorizacao.length) whatsappTexto = `o síndico não cadastrou ${nomes(semAutorizacao)} para receber WhatsApp (falta marcar a autorização no cadastro do morador).`;
+  else whatsappTexto = `sem telefone válido no cadastro de ${nomes(semTelefone)}.`;
+  const semEmail = pessoas.filter(p => !p.email);
+  const emailTexto = !pessoas.length ? "nenhum morador ou contato ativo nesta unidade." : email ? `disponível para ${nomes(comEmail)}.` + (semEmail.length ? ` Sem e-mail: ${nomes(semEmail)}.` : "") : `nenhum e-mail cadastrado (${nomes(semEmail)}).`;
+  return { whatsapp, email, whatsappTexto, emailTexto };
+}
+
+// Bolinha da situação do aviso: verde = enviado (aceito/entregue), laranja = não enviado ou com falha.
+export function situacaoAviso(notices) {
+  const lista = notices || [];
+  if (lista.some(n => n.status === "SENT" || n.status === "DELIVERED")) return { ok: true, texto: "Aviso enviado" };
+  if (lista.some(n => n.status === "PENDING")) return { ok: false, texto: "Aviso pendente" };
+  if (lista.some(n => n.status === "FAILED")) return { ok: false, texto: "Aviso com falha" };
+  return { ok: false, texto: "Aviso não enviado" };
+}
+
+export function AvisoStatus({ notices }) {
+  const s = situacaoAviso(notices);
+  return <span className={`ic-notice-status ${s.ok ? "ok" : "warn"}`}><span className="ic-notice-dot" aria-hidden="true" />{s.texto}</span>;
+}
+
+export default function PackageNoticeButton({ id, compact = false, icon = null, autoOpen = false, hideButton = false, showStatus = false, onDone = null }) {
   const dialog = useRef(null), guard = useRef(false);
   const [preview, setPreview] = useState(null), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const [history,setHistory]=useState([]),[historyError,setHistoryError]=useState(""),[retryId,setRetryId]=useState(null);
   const [observation, setObservation] = useState("");
   const [mode, setMode] = useState("BOTH"), [emailRecipient, setEmailRecipient] = useState(""), [whatsappRecipient, setWhatsappRecipient] = useState("");
   useEffect(() => { if (preview && !dialog.current?.open) dialog.current?.showModal(); }, [preview]);
+  const [statusRows, setStatusRows] = useState(null);
+  const abriu = useRef(false);
+  // Logo após registrar a encomenda, a tela já abre a conferência do aviso.
+  useEffect(() => { if (autoOpen && !abriu.current) { abriu.current = true; prepare(); } });
+  useEffect(() => {
+    if (!showStatus) return undefined;
+    let vivo = true;
+    api.get(`/v1/packages/${id}/notice-v2/history`).then(r => { if (vivo) setStatusRows(unwrap(r)); }).catch(() => { if (vivo) setStatusRows([]); });
+    return () => { vivo = false; };
+  }, [id, showStatus]);
   async function prepare() {
     if (guard.current) return;
     guard.current = true; setBusy(true); setMessage("");
@@ -16,7 +61,9 @@ export default function PackageNoticeButton({ id, compact = false, icon = null }
       const data = unwrap(await api.get(`/v1/packages/${id}/notice-v2/preview`));
       setHistory([]);setHistoryError("");setRetryId(null);
       setObservation("");
-      setMode("BOTH"); setEmailRecipient(data.recipients.find(r => r.email)?.key || ""); setWhatsappRecipient(data.recipients.find(r => r.phone)?.key || ""); setPreview(data);await refreshHistory();
+      const canais = canaisDisponiveis(data);
+      setMode(canais.whatsapp && canais.email ? "BOTH" : canais.whatsapp ? "WHATSAPP" : "EMAIL");
+      setEmailRecipient(data.recipients.find(r => r.email)?.key || ""); setWhatsappRecipient(canais.whatsapp ? data.recipients.find(r => r.phone)?.key || "" : ""); setPreview(data);await refreshHistory();
     } catch (error) { setMessage(error.message); }
     finally { guard.current = false; setBusy(false); }
   }
@@ -42,10 +89,13 @@ export default function PackageNoticeButton({ id, compact = false, icon = null }
     try {
       const data = unwrap(await api.post(`/v1/packages/${id}/notice-v2/confirm`, { confirmation: preview.confirmation, confirmed: true, observation, mode, emailRecipient: emailRecipient || null, whatsappRecipient: whatsappRecipient || null }));
       setMessage(data.results.map(r => `${r.channel === "EMAIL" ? "E-mail" : "WhatsApp"}: ${r.failed ? r.message : r.deduplicated ? "aviso existente preservado; confira o histórico" : "solicitação aceita; entrega deve ser conferida no histórico"}`).join(" · ")); setPreview(null);
+      if (showStatus) api.get(`/v1/packages/${id}/notice-v2/history`).then(r => setStatusRows(unwrap(r))).catch(() => {});
+      onDone?.(data);
     } catch (error) { setMessage(error.message); setPreview(null); }
     finally { guard.current = false; setBusy(false); }
   }
   const selected = preview?.recipients || [];
+  const canais = canaisDisponiveis(preview);
   const previews = preview ? (mode === "BOTH" ? ["EMAIL", "WHATSAPP"] : [mode]).flatMap(channel => {
     const recipient = selected.find(r => r.key === (channel === "EMAIL" ? emailRecipient : whatsappRecipient));
     if (!recipient) return [];
@@ -73,10 +123,15 @@ export default function PackageNoticeButton({ id, compact = false, icon = null }
     ];
     return [{ channel, text: lines.filter(Boolean).join("\n\n") }];
   }) : [];
-  return <div className="ic-package-messaging"><button type="button" disabled={busy} onClick={prepare}>{icon}{busy ? "Aguarde…" : compact ? "Enviar aviso" : "Enviar aviso WhatsApp / e-mail"}</button>
-    {preview && <dialog ref={dialog} className="ic-message-dialog" aria-label="Conferir aviso de encomenda" onCancel={event => { if (busy) event.preventDefault(); else setPreview(null); }}>
+  return <div className="ic-package-messaging">{showStatus && statusRows && <AvisoStatus notices={statusRows} />}{!hideButton && <button type="button" disabled={busy} onClick={prepare}>{icon}{busy ? "Aguarde…" : compact ? "Enviar aviso" : "Enviar aviso WhatsApp / e-mail"}</button>}
+    {preview && <dialog ref={dialog} className="ic-message-dialog" aria-label="Conferir aviso de encomenda" onCancel={event => { if (busy) event.preventDefault(); else { setPreview(null); if (hideButton) onDone?.(null); } }}>
       <h2>Conferir aviso de encomenda</h2><p><strong>Apartamento:</strong> {preview.apartment}</p><p>{preview.type} · {preview.description || "Sem descrição"} · {preview.carrier || "Remetente não informado"}</p><p>Recebida: {new Date(preview.receivedAt).toLocaleString("pt-BR")}</p>
-      <label>Canais de envio<select disabled={busy} value={mode} onChange={e => setMode(e.target.value)}><option value="BOTH">WhatsApp + e-mail</option><option value="EMAIL">Somente e-mail</option><option value="WHATSAPP">Somente WhatsApp</option></select></label>
+      <ul className="ic-notice-channels" aria-label="Situação dos canais">
+        <li className={canais.whatsapp ? "ok" : "warn"}><span className="ic-notice-dot" aria-hidden="true" /><strong>WhatsApp:</strong> {canais.whatsappTexto}</li>
+        <li className={canais.email ? "ok" : "warn"}><span className="ic-notice-dot" aria-hidden="true" /><strong>E-mail:</strong> {canais.emailTexto}</li>
+      </ul>
+      {!canais.whatsapp && !canais.email && <p role="alert">Nenhum canal disponível para esta unidade. Peça ao síndico para completar o cadastro do morador (e-mail ou autorização de WhatsApp).</p>}
+      <label>Enviar por<select disabled={busy || (!canais.whatsapp && !canais.email)} value={mode} onChange={e => setMode(e.target.value)}><option value="BOTH" disabled={!canais.whatsapp || !canais.email}>WhatsApp + e-mail</option><option value="EMAIL" disabled={!canais.email}>Somente e-mail</option><option value="WHATSAPP" disabled={!canais.whatsapp}>Somente WhatsApp</option></select></label>
       {mode !== "WHATSAPP" && <label>Destinatário do e-mail<select disabled={busy} value={emailRecipient} onChange={e => setEmailRecipient(e.target.value)}><option value="">Nenhum e-mail selecionado</option>{selected.filter(r => r.email).map(r => <option key={r.key} value={r.key}>{r.name} · {r.email}{r.canPickup ? "" : " · somente aviso"}</option>)}</select></label>}
       {mode !== "EMAIL" && <label>Contato autorizado no WhatsApp<select disabled={busy} value={whatsappRecipient} onChange={e => setWhatsappRecipient(e.target.value)}><option value="">Nenhum telefone autorizado selecionado</option>{selected.filter(r => r.phone).map(r => <option key={r.key} value={r.key}>{r.name} · {r.phone}{r.canPickup ? "" : " · somente aviso"}</option>)}</select></label>}
       {((mode !== "WHATSAPP" && !emailRecipient) || (mode !== "EMAIL" && !whatsappRecipient)) && <p role="alert">Falta destinatário em um canal. Ao confirmar, esse canal terá falha registrada; o outro será tentado independentemente.</p>}
@@ -105,6 +160,6 @@ export default function PackageNoticeButton({ id, compact = false, icon = null }
         </div>)}
       </details>
       <p>{preview.message}</p><p>A mensagem informa o condomínio, a unidade e os dados da encomenda. O QR e o código serão enviados apenas a destinatários autorizados à retirada.</p>
-      <p><strong>Você conferiu os dados? Deseja confirmar o envio?</strong></p><div className="ic-message-actions"><button type="button" className="ic-message-secondary" disabled={busy} onClick={() => setPreview(null)}>Cancelar</button><button type="button" disabled={busy || (mode === "EMAIL" ? !emailRecipient : mode === "WHATSAPP" ? !whatsappRecipient : !emailRecipient && !whatsappRecipient)} onClick={send}>{busy ? "Processando…" : "Confirmar envio"}</button></div>
+      <p><strong>Você conferiu os dados? Deseja confirmar o envio?</strong></p><div className="ic-message-actions"><button type="button" className="ic-message-secondary" disabled={busy} onClick={() => { setPreview(null); if (hideButton) onDone?.(null); }}>Cancelar</button><button type="button" disabled={busy || (mode === "EMAIL" ? !emailRecipient : mode === "WHATSAPP" ? !whatsappRecipient : !emailRecipient && !whatsappRecipient)} onClick={send}>{busy ? "Processando…" : "Confirmar envio"}</button></div>
     </dialog>}{message && <p role="status" aria-live="polite">{message}</p>}</div>;
 }

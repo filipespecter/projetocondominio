@@ -7,9 +7,9 @@ import "./EncomendasReferencia.css";
 import api from "../../Services/api.js";
 import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
 import PlantaoPorteiros from "../../components/PlantaoPorteiros.jsx";
-import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
+import PackageNoticeButton, { AvisoStatus } from "../../components/PackageNoticeButton.jsx";
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
-import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
+import { confirmDialog, notify, promptDialog } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useRef, useState } from "react";
 import packageApi from "../../Services/packageApi.js";
 import { rotuloUnidade } from "../../utils/unidade.js";
@@ -28,6 +28,7 @@ function Encomendas() {
   };
 
   const [pickup,setPickup]=useState(null);
+  const [avisoNovo,setAvisoNovo]=useState(null);
   const [closureOpen,setClosureOpen]=useState(false);
   const [overviewFilters,setOverviewFilters]=useState(null);
   const [block,setBlock]=useState("");
@@ -338,6 +339,9 @@ function Encomendas() {
       } else {
         const received = await packageApi.createReceived(payload);
         const warning=packageNotificationWarning(received); if(warning) notify(warning, "info");
+        // Registrou e vinculou ao apartamento: já abre a conferência do aviso ao morador.
+        const novoId = received?.id ?? received?.package?.id;
+        if (novoId) setAvisoNovo(novoId);
       }
 
       await carregar();
@@ -362,7 +366,24 @@ function Encomendas() {
   }
 
   async function excluirEncomenda(id) {
-    if (
+    const encomenda = encomendas.find((item) => item.id === id);
+    let justificativa = null;
+    if (encomenda?.status === "Recebido") {
+      // Pendente (ex.: cadastro de teste ou duplicado): exclui sem dar baixa, com justificativa na auditoria.
+      if (!await confirmDialog(
+        "Esta encomenda ainda está aguardando retirada.\n\nDeseja realmente excluir SEM DAR BAIXA? A exclusão e a justificativa ficam registradas na auditoria.",
+        { title: "Excluir encomenda pendente", confirmText: "Sim, excluir sem baixa", cancelText: "Cancelar", danger: true }
+      )) return;
+      justificativa = await promptDialog(
+        "Informe o motivo da exclusão (mínimo de 10 caracteres).",
+        { title: "Justificativa da exclusão", placeholder: "Ex.: cadastro de teste; encomenda registrada em duplicidade" }
+      );
+      if (justificativa === null) return;
+      if (String(justificativa).trim().length < 10) {
+        notify("A justificativa precisa ter pelo menos 10 caracteres. Nada foi excluído.", "error");
+        return;
+      }
+    } else if (
       !await confirmDialog(
         "Deseja excluir este registro?"
       )
@@ -371,7 +392,7 @@ function Encomendas() {
     }
 
     try {
-      await packageApi.remove(id);
+      await packageApi.remove(id, justificativa ? String(justificativa).trim() : null);
       await carregar();
     } catch (error) {
       notify(
@@ -454,7 +475,7 @@ function Encomendas() {
             <td data-label="Encomenda"><span className="ic-pkg-description"><FiPackage/><strong>{e.descricao}</strong></span><small>{e.status}{e.pickupMethod==="MANUAL"?" · retirada sem código":""}{e.codigoRastreio?` · ${e.codigoRastreio}`:""}</small></td>
             <td data-label="Morador">{e.morador}</td>
             <td data-label="Recebida em">{date(e.receivedAt)}</td>
-            <td data-label="Aviso">{e.notices?.length?e.notices.map(n=><div key={n.channel} className={n.status==="FAILED"?"ic-pkg-failed":undefined}>{n.status==="FAILED"?<FiAlertTriangle/>:n.channel==="EMAIL"?<FiMail/>:<FaWhatsapp/>} {n.channel==="EMAIL"?"E-mail":"WhatsApp"} {n.uncertain?"com resultado incerto":noticeLabels[n.status]}</div>):e.status==="Recebido"?<span><FiClock/> Aguardando envio</span>:"—"}</td>
+            <td data-label="Aviso">{e.status==="Recebido"&&<AvisoStatus notices={e.notices}/>}{e.notices?.length?e.notices.map(n=><div key={n.channel} className={n.status==="FAILED"?"ic-pkg-failed":undefined}>{n.status==="FAILED"?<FiAlertTriangle/>:n.channel==="EMAIL"?<FiMail/>:<FaWhatsapp/>} {n.channel==="EMAIL"?"E-mail":"WhatsApp"} {n.uncertain?"com resultado incerto":noticeLabels[n.status]}</div>):e.status==="Recebido"?null:"—"}</td>
             <td data-label="Ações"><div className="ic-pkg-row-actions">
               {e.status==="Recebido"&&<><PackageNoticeButton id={e.id} compact icon={<FiSend aria-hidden="true"/>}/><details className="ic-pkg-action-menu"><summary>✓ Validar retirada</summary><div><button type="button" onClick={()=>setPickup({id:e.id,method:"CODE"})}>Usar código</button><button type="button" onClick={()=>setPickup({id:e.id,method:"QR"})}>Escanear QR</button><button type="button" onClick={()=>setPickup({id:e.id,method:"MANUAL"})}>Sem código</button></div></details></>}
               <details className="ic-pkg-action-menu"><summary aria-label="Mais ações">•••</summary><div><small>Transportadora: {e.transportadora||"Não informada"} · Retirada: {e.retiradaEm||"Pendente"}</small><button type="button" onClick={()=>editarEncomenda(e)}>Editar</button><button type="button" onClick={()=>excluirEncomenda(e.id)}>Excluir</button></div></details>
@@ -467,6 +488,7 @@ function Encomendas() {
       {(closureOpen||activeUnit)&&<div id="encomendas-fechamento" className="ic-pkg-closure"><MonthlyClosure embedded/></div>}
       <PlantaoPorteiros/>
       {liveError&&<p role="alert" className="ic-pkg-failed">{liveError} Os dados podem estar desatualizados.</p>}
+      {avisoNovo&&<PackageNoticeButton key={avisoNovo} id={avisoNovo} autoOpen hideButton onDone={()=>{setAvisoNovo(null);carregar();}}/>}
       {pickup&&<PackagePickupModal method={pickup.method} expectedPackageId={pickup.id} onClose={()=>setPickup(null)} onCompleted={carregar}/>}
       {mostrarModal && (
         <div style={styles.modalBackground}>

@@ -384,7 +384,8 @@ class PackageController {
           req.params.id,
           req.user.condominiumId,
           req.user,
-          requestContext(req)
+          requestContext(req),
+          typeof req.body?.justification === "string" ? req.body.justification.slice(0, 600) : null
         );
 
       return res.json({

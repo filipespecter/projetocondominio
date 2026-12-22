@@ -428,122 +428,61 @@ class PackageService extends BaseService {
   }
 
   /**
-   * Identifica quem está retirando: principal, dependente cadastrado ou outra
-   * pessoa (com nome, documento, bloco e apartamento). Usado pelas três opções.
+   * Identifica quem está retirando (regra de 21/12/2026):
+   * - qualquer morador ativo do apartamento (não existe mais "só o morador principal");
+   * - ou outra pessoa: nome e sobrenome. Com código/QR o documento é opcional
+   *   (quem tem o código pode retirar); sem código o documento é obrigatório.
+   * O tipo gravado continua PRIMARY_RESIDENT/DEPENDENT_RESIDENT/OTHER_PERSON
+   * para não mudar relatórios antigos.
    */
-  resolvePickupPerson(residents, data) {
-    let pickupPersonType;
-    let pickupResidentId = null;
-    let withdrawnBy;
-    let withdrawnDocument;
-    let withdrawnResidentBlock = null;
-    let withdrawnResidentApartment = null;
+  resolvePickupPerson(residents, data, { requireDocument = false } = {}) {
+    const texto = (valor) => this.normalizeOptionalText(valor);
+    let morador = null;
 
-    if (data.isPrimary) {
-      const primary =
-        residents.find(
-          (resident) =>
-            resident.isPrimary
-        );
-
-      if (!primary) {
-        throw new ApiError(
-          "Morador principal não encontrado para este apartamento.",
-          409
-        );
+    if (data.pickupResidentId) {
+      morador = residents.find((resident) => resident.id === data.pickupResidentId);
+      if (!morador) {
+        throw new ApiError("Morador não encontrado neste apartamento. Atualize a tela e escolha novamente.", 422);
       }
-
-      pickupPersonType =
-        "PRIMARY_RESIDENT";
-      pickupResidentId =
-        primary.id;
-      withdrawnBy =
-        primary.name;
-      withdrawnDocument =
-        primary.document;
-    } else if (
-      data.pickupResidentId
-    ) {
-      const dependent =
-        residents.find(
-          (resident) =>
-            resident.id ===
-              data.pickupResidentId &&
-            !resident.isPrimary
-        );
-
-      if (!dependent) {
-        throw new ApiError(
-          "Dependente não encontrado neste apartamento.",
-          422
-        );
+    } else if (data.isPrimary) {
+      // Telas antigas ainda podem mandar isPrimary: usa o principal ou, se não houver, o único morador.
+      morador = residents.find((resident) => resident.isPrimary) ?? (residents.length === 1 ? residents[0] : null);
+      if (!morador) {
+        throw new ApiError("Escolha qual morador está retirando a encomenda.", 422);
       }
+    }
 
-      pickupPersonType =
-        "DEPENDENT_RESIDENT";
-      pickupResidentId =
-        dependent.id;
-      withdrawnBy =
-        dependent.name;
-      withdrawnDocument =
-        dependent.document;
-    } else {
-      if (
-        !data.withdrawnBy ||
-        !data.withdrawnDocument ||
-        !data.withdrawnResidentBlock ||
-        !data.withdrawnResidentApartment
-      ) {
-        throw new ApiError(
-          "Para outra pessoa, informe nome completo, documento, bloco e apartamento onde ela reside.",
-          422
-        );
-      }
+    if (morador) {
+      return {
+        pickupPersonType: morador.isPrimary ? "PRIMARY_RESIDENT" : "DEPENDENT_RESIDENT",
+        pickupResidentId: morador.id,
+        withdrawnBy: morador.name,
+        withdrawnDocument: morador.document,
+        withdrawnResidentBlock: null,
+        withdrawnResidentApartment: null,
+      };
+    }
 
-      // O registro é a prova de quem levou a encomenda: exige dados mínimos
-      // confiáveis (nome e sobrenome e um documento com pelo menos 5 dígitos/letras).
-      const nomeInformado = String(data.withdrawnBy).trim().replace(/\s+/g, " ");
-      const documentoInformado = String(data.withdrawnDocument).replace(/[^0-9A-Za-z]/g, "");
-      if (nomeInformado.split(" ").filter((parte) => parte.length >= 2).length < 2) {
-        throw new ApiError(
-          "Informe o nome e o sobrenome de quem está retirando.",
-          422
-        );
-      }
-      if (documentoInformado.length < 5) {
-        throw new ApiError(
-          "Informe um documento válido (CPF, RG ou outro com pelo menos 5 dígitos).",
-          422
-        );
-      }
-
-      pickupPersonType =
-        "OTHER_PERSON";
-      withdrawnBy =
-        this.normalizeOptionalText(
-          data.withdrawnBy
-        );
-      withdrawnDocument =
-        this.normalizeOptionalText(
-          data.withdrawnDocument
-        );
-      withdrawnResidentBlock =
-        this.normalizeOptionalText(
-          data.withdrawnResidentBlock
-        );
-      withdrawnResidentApartment =
-        this.normalizeOptionalText(
-          data.withdrawnResidentApartment
-        );
+    // O registro é a prova de quem levou a encomenda.
+    const nomeInformado = String(data.withdrawnBy ?? "").trim().replace(/\s+/g, " ");
+    const documentoInformado = String(data.withdrawnDocument ?? "").replace(/[^0-9A-Za-z]/g, "");
+    if (nomeInformado.split(" ").filter((parte) => parte.length >= 2).length < 2) {
+      throw new ApiError("Informe o nome e o sobrenome de quem está retirando.", 422);
+    }
+    if (requireDocument && !documentoInformado) {
+      throw new ApiError("Sem código, informe o documento de quem está retirando.", 422);
+    }
+    if (documentoInformado && documentoInformado.length < 5) {
+      throw new ApiError("Informe um documento válido (CPF, RG ou outro com pelo menos 5 dígitos).", 422);
     }
 
     return {
-      pickupPersonType,
-      pickupResidentId,
-      withdrawnBy,
-      withdrawnDocument,
-      withdrawnResidentBlock,
-      withdrawnResidentApartment,
+      pickupPersonType: "OTHER_PERSON",
+      pickupResidentId: null,
+      withdrawnBy: texto(nomeInformado),
+      withdrawnDocument: texto(data.withdrawnDocument),
+      withdrawnResidentBlock: texto(data.withdrawnResidentBlock),
+      withdrawnResidentApartment: texto(data.withdrawnResidentApartment),
     };
   }
 
@@ -579,7 +518,7 @@ class PackageService extends BaseService {
    */
   async confirmManualPickup(id, condominiumId, data, authenticatedUser, requestContext = null) {
     const info = await this.manualPickupInfo(id, condominiumId);
-    const pessoa = this.resolvePickupPerson(info.residents, data);
+    const pessoa = this.resolvePickupPerson(info.residents, data, { requireDocument: true });
     const motivo = String(data.reason ?? "").trim();
     if (motivo.length < 5) throw new ApiError("Descreva o motivo da retirada sem código.", 422);
 
@@ -1572,7 +1511,8 @@ class PackageService extends BaseService {
     id,
     condominiumId,
     authenticatedUser,
-    requestContext = null
+    requestContext = null,
+    justification = null
   ) {
     const before =
       await this.findById(
@@ -1580,10 +1520,13 @@ class PackageService extends BaseService {
         condominiumId
       );
 
-    if (before.status === "RECEIVED") {
+    // Encomenda aguardando retirada (ex.: cadastro de teste ou duplicado) só sai com justificativa,
+    // que fica na auditoria. A baixa normal continua sendo o caminho para quem retirou.
+    const justificativa = String(justification ?? "").trim().replace(/\s+/g, " ");
+    if (before.status === "RECEIVED" && justificativa.length < 10) {
       throw new ApiError(
-        "Uma encomenda aguardando retirada não pode ser removida.",
-        409
+        "Esta encomenda ainda aguarda retirada. Para excluir sem dar baixa, informe a justificativa (mínimo de 10 caracteres).",
+        422
       );
     }
 
@@ -1607,9 +1550,16 @@ class PackageService extends BaseService {
       referenceId: id,
       beforeData: before,
       details:
-        "Encomenda removida logicamente.",
+        before.status === "RECEIVED"
+          ? `Encomenda aguardando retirada excluída SEM BAIXA por ${authenticatedUser?.name ?? "usuário"}. Justificativa: ${justificativa.slice(0, 400)}`
+          : "Encomenda removida logicamente.",
       requestContext,
     });
+
+    if (before.status === "RECEIVED") {
+      // A credencial de retirada deixa de valer.
+      await prisma.packagePickupSecret.deleteMany({ where: { packageId: id, condominiumId } }).catch(() => {});
+    }
 
     return {
       message:

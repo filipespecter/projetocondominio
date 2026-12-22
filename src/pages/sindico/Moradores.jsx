@@ -531,13 +531,6 @@ function Moradores() {
                     </div>
 
                     <div style={styles.dataPill}>
-                      <span>Perfil: </span>
-                      <strong>
-                        {morador.moradorPrincipal ? "1º responsável" : morador.moradorSecundario ? "2º responsável" : "Sem ordem de responsabilidade"}
-                      </strong>
-                    </div>
-
-                    <div style={styles.dataPill}>
                       <span>Idade: </span>
                       {(() => {
                         const situacao = situacaoIdade(morador.dataNascimento);
@@ -692,20 +685,10 @@ function Moradores() {
                   <option>Dependente</option>
                   <option>Cônjuge</option>
                 </select>
-                {novoMorador.tipoMorador === "Inquilino" && <small>O inquilino pode ser cadastrado sem dois contatos prévios no apartamento. Autorizações de aviso e retirada são configuradas separadamente.</small>}
               </div>
 
-              <div style={styles.formRow}>
-                <label style={styles.label}>
-                  Responsabilidade na unidade
-                </label>
-
-                <select
-                  style={styles.input} value={novoMorador.moradorPrincipal?"FIRST":novoMorador.moradorSecundario?"SECOND":"NONE"}
-                  onChange={e=>setNovoMorador({...novoMorador,moradorPrincipal:e.target.value==="FIRST",moradorSecundario:e.target.value==="SECOND"})}>
-                  <option value="NONE">Sem ordem de responsabilidade</option><option value="FIRST">1º responsável</option><option value="SECOND">2º responsável</option>
-                </select>
-              </div>
+              {/* 21/12/2026: não existe mais 1º/2º responsável. Qualquer morador recebe aviso e pode
+                  retirar encomenda; o valor antigo do cadastro é mantido ao editar. */}
 
               <div style={styles.formRow}><label style={styles.checkRow}><input type="checkbox" style={styles.checkInput} checked={Boolean(novoMorador.whatsappOptIn)} onChange={e=>setNovoMorador({...novoMorador,whatsappOptIn:e.target.checked})} /><span style={styles.checkText}>Morador autorizou receber avisos de encomendas por WhatsApp neste número</span></label></div>
               <div style={styles.formRow}>

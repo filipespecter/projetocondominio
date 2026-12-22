@@ -1,3 +1,4 @@
+import prisma from "../config/prisma.js";
 import AdminAlertService from "./AdminAlertService.js";
 import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
@@ -1389,6 +1390,72 @@ class OccurrenceService extends BaseService {
       });
 
     return occurrence;
+  }
+
+  /**
+   * Resposta do síndico (22/12/2026). Não muda a situação da ocorrência: responder é
+   * diferente de resolver. Registra a resposta, marca como lida pela administração e
+   * avisa quem registrou (porteiro ou morador).
+   */
+  async reply(
+    id,
+    condominiumId,
+    message,
+    authenticatedUser,
+    requestContext = null
+  ) {
+    const before = await this.findById(id, condominiumId);
+    const texto = String(message ?? "").trim().replace(/[ \t]+/g, " ");
+
+    if (texto.length < 2) {
+      throw new ApiError("Digite a resposta.", 400);
+    }
+    if (texto.length > 2000) {
+      throw new ApiError("A resposta pode ter no máximo 2000 caracteres.", 400);
+    }
+    if (["CANCELED", "CLOSED"].includes(before.status)) {
+      throw new ApiError("Esta ocorrência já foi encerrada e não recebe novas respostas.", 409);
+    }
+
+    const reply = await prisma.occurrenceReply.create({
+      data: {
+        condominiumId,
+        occurrenceId: id,
+        authorUserId: authenticatedUser.id,
+        message: texto,
+        internal: false,
+      },
+      include: { author: { select: { id: true, name: true, role: true } } },
+    });
+
+    if (!before.readByManagerAt) {
+      await occurrenceRepository.markAsReadByManager(id, condominiumId);
+    }
+
+    if (before.createdByUserId && before.createdByUserId !== authenticatedUser.id) {
+      await NotificationService.createForUser(condominiumId, before.createdByUserId, {
+        title: "O síndico respondeu sua ocorrência",
+        message: `${before.title}: ${texto.slice(0, 180)}`,
+        type: "OCCURRENCE_REPLY",
+        origin: "MANAGER",
+        module: "OCCURRENCE",
+        referenceId: id,
+        priority: "NORMAL",
+      });
+    }
+
+    await AuditLogService.logUpdate({
+      condominiumId,
+      user: authenticatedUser,
+      module: "OCCURRENCE",
+      referenceId: id,
+      beforeData: null,
+      afterData: { replyId: reply.id },
+      details: `Resposta do síndico na ocorrência: ${texto.slice(0, 300)}`,
+      requestContext,
+    });
+
+    return reply;
   }
 
   /**
