@@ -1,4 +1,5 @@
 import BaseService from "./BaseService.js";
+import UserPurgeService from "./UserPurgeService.js";
 import UserService from "./UserService.js";
 import AuditLogService from "./AuditLogService.js";
 
@@ -809,20 +810,32 @@ class DoormanService extends BaseService {
       condominiumId
     );
 
+    // 22/12/2026: exclusão definitiva. Sem histórico, cadastro e usuário saem do banco; com
+    // histórico, o cadastro fica arquivado e o usuário perde login/e-mail/senha. Nos dois casos
+    // o nome de usuário e o e-mail ficam livres para um novo cadastro.
+    const exclusao = await UserPurgeService.excluirCadastroEUsuario({
+      tabela: "Doorman",
+      cadastroId: id,
+      userId: before.userId,
+    });
+
     await AuditLogService.logDelete({
       condominiumId,
       user: authenticatedUser,
       module: "DOORMAN",
       referenceId: id,
       beforeData: before,
-      details:
-        "Porteiro removido e acesso desativado.",
+      details: exclusao.definitivo
+        ? "Porteiro excluído definitivamente (sem histórico): cadastro e usuário apagados do banco."
+        : `Porteiro excluído; cadastro arquivado só para o histórico (${exclusao.historico.map((h) => h.tabela).join(", ")}). Usuário de login, e-mail e senha removidos.`,
       requestContext,
     });
 
     return {
-      message:
-        "Porteiro removido com sucesso.",
+      message: exclusao.definitivo
+        ? "Porteiro excluído definitivamente. O nome de usuário já pode ser usado de novo."
+        : "Porteiro excluído. Ele tinha histórico no sistema, que foi mantido; o nome de usuário e o e-mail já podem ser usados de novo.",
+      definitivo: exclusao.definitivo,
     };
   }
 

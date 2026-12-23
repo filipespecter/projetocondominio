@@ -16,6 +16,9 @@ const usernameApi = {
   async disponivel(usuario, ignorar = null) {
     return dados(await api.get(`/v1/usernames/available${q({ usuario, ignorar })}`));
   },
+  async padrao(usuario, nome = "") {
+    return dados(await api.get(`/v1/usernames/pattern${q({ usuario, nome })}`));
+  },
   central: {
     async sugerir(condominioId, nome, outro = "", sigla = "") {
       return dados(await api.get(`/v1/platform/condominiums/${condominioId}/username-suggestion${q({ nome, outro, sigla })}`));
