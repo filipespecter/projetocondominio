@@ -7,7 +7,7 @@ import {
   useLocation
 } from "react-router-dom";
 
-import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome, FiRepeat } from "react-icons/fi";
+import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome, FiRepeat, FiClock } from "react-icons/fi";
 
 import { useEffect, useState } from "react";
 import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
@@ -17,6 +17,8 @@ import NotificationCenter from "../components/NotificationCenter.jsx";
 import { useValidacaoEstilizada } from "../utils/validacaoEstilizada.js";
 import { rotuloTurno } from "../utils/porteiro.js";
 import "../styles/porteiroAjustes.css";
+import portariaApi from "../Services/portariaApi.js";
+import { confirmDialog, notify } from "../components/GlobalDialogs.jsx";
 
 function DashboardPorteiroLayout() {
 
@@ -105,6 +107,34 @@ function DashboardPorteiroLayout() {
   /* =========================
      LOGOUT
   ========================= */
+
+  // 23/12/2026: encerrar o plantão exige a passagem de plantão no Livro de Ocorrências.
+  async function encerrarPlantao() {
+    const situacao = await portariaApi.plantao().catch(() => null);
+    if (situacao && !situacao.open) {
+      if (await confirmDialog("Este plantão já está encerrado. Deseja sair do sistema?", { title: "Encerrar plantão", confirmText: "Sair", cancelText: "Voltar" })) sair();
+      return;
+    }
+    if (!situacao?.hasHandover) {
+      if (await confirmDialog(
+        "Você está encerrando o plantão.\n\nPara isso, vá ao Livro de Ocorrências, conte como foi o plantão e registre a passagem de plantão (o que precisa ser repassado para o próximo porteiro).",
+        { title: "Encerrar plantão", confirmText: "Ir ao Livro de Ocorrências", cancelText: "Voltar" }
+      )) navigate("/dashboard/porteiro/ocorrencias?passagem=1");
+      return;
+    }
+    if (!await confirmDialog(
+      "Passagem de plantão registrada.\n\nEncerrar o plantão agora? Depois disso os registros deste plantão não podem mais ser editados e você sai do sistema.",
+      { title: "Encerrar plantão", confirmText: "Encerrar plantão", cancelText: "Voltar", danger: true }
+    )) return;
+    try {
+      await portariaApi.encerrarPlantao();
+      notify("Plantão encerrado. Bom descanso!", "success");
+      sair();
+    } catch (e) {
+      if (e?.details?.code === "HANDOVER_REQUIRED") navigate("/dashboard/porteiro/ocorrencias?passagem=1");
+      notify(e?.message ?? "Não foi possível encerrar o plantão.", "error");
+    }
+  }
 
   function sair() {
     authApi
@@ -373,6 +403,10 @@ function DashboardPorteiroLayout() {
             </p>
 
           </div>
+
+          <button type="button" className="ic-encerrar-plantao" onClick={encerrarPlantao}>
+            <FiClock aria-hidden="true" /> Encerrar plantão
+          </button>
 
           <button
             style={styles.logoutButton}

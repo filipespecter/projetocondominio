@@ -1,3 +1,4 @@
+import { iniciarSeNecessario as iniciarPlantaoSeNecessario } from "./DoormanDutyService.js";
 import { requestRecovery, confirmRecovery } from "./PasswordRecoveryService.js";
 import crypto from "node:crypto";
 import { enforceLoginLock } from "../utils/loginLock.js";
@@ -357,6 +358,11 @@ class AuthService {
     // Sessão operacional persistente para supervisão de equipe. A coleta é
     // tolerante à ausência da migration para não bloquear o login.
     await UserSessionService.start(authenticatedUser, {...requestContext,authSessionId:tokens.sessionId});
+
+    // Porteiro: o login abre o plantão de 12h (se ainda não houver um aberto). 23/12/2026.
+    if (authenticatedUser?.role === "DOORMAN") {
+      await iniciarPlantaoSeNecessario(authenticatedUser).catch(() => null);
+    }
 
     return {
       ...tokens,

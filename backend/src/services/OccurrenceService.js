@@ -1,3 +1,4 @@
+import { podeEditar as podeEditarNoPlantao } from "./DoormanDutyService.js";
 import prisma from "../config/prisma.js";
 import AdminAlertService from "./AdminAlertService.js";
 import BaseService from "./BaseService.js";
@@ -756,6 +757,15 @@ class OccurrenceService extends BaseService {
       ) {
         throw new ApiError(
           "Este registro já está sendo tratado pela administração e não pode mais ser editado.",
+          409
+        );
+      }
+
+      // 23/12/2026: o porteiro edita o próprio registro só durante o plantão em que o fez
+      // (12h a partir do login ou até "Encerrar plantão").
+      if (!(await podeEditarNoPlantao(authenticatedUser, before))) {
+        throw new ApiError(
+          "O plantão em que este registro foi feito já terminou (12 horas ou plantão encerrado). Ele não pode mais ser editado.",
           409
         );
       }
