@@ -43,8 +43,24 @@ function Apartamentos() {
     if (!valor || valor === padrao) novo.delete(chave); else novo.set(chave, valor);
     setParams(novo, { replace: true });
   };
-  const ordem = params.get("ordem") || "original", piso = params.get("andar") || "", torre = params.get("bloco") || "";
-  const setOrdem = (v) => definirParam("ordem", v, "original"), setPiso = (v) => definirParam("andar", v), setTorre = (v) => definirParam("bloco", v);
+  // A ORDEM fica salva no próprio usuário (servidor): continua igual ao sair e entrar no sistema,
+  // ao trocar de tela e em outro aparelho, e cada usuário tem a sua. Andar/bloco/situação seguem no endereço.
+  const [ordemSalva, setOrdemSalva] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    api.get("/v1/auth/preferences/apartamentos")
+      .then((r) => { if (vivo) setOrdemSalva((r?.data ?? r)?.ordem || "original"); })
+      .catch(() => { if (vivo) setOrdemSalva("original"); });
+    return () => { vivo = false; };
+  }, []);
+  const ordem = params.get("ordem") || ordemSalva || "original", piso = params.get("andar") || "", torre = params.get("bloco") || "";
+  const setOrdem = (v) => {
+    setOrdemSalva(v);
+    if (params.get("ordem")) definirParam("ordem", "", "");
+    api.put("/v1/auth/preferences/apartamentos", { ordem: v })
+      .catch(() => notify("Não foi possível salvar a ordem escolhida. Ela vale só até sair da tela.", "error"));
+  };
+  const setPiso = (v) => definirParam("andar", v), setTorre = (v) => definirParam("bloco", v);
   const comparar=(a,b)=>String(a).localeCompare(String(b),"pt-BR",{numeric:true,sensitivity:"base"});
   const filtroStatus = params.get("situacao") || "Todos";
   const setFiltroStatus = (v) => definirParam("situacao", v, "Todos");

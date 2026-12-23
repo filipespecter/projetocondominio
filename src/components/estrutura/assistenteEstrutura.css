@@ -132,3 +132,20 @@
  .ic-estrutura-acoes .ic-structure-secondary{flex:1 1 calc(50% - 10px);justify-content:center;white-space:normal}
 }
 @media (max-width:600px){.ic-estrutura-acoes .ic-structure-secondary{flex:1 1 100%}}
+
+/* 22/12/2026: espaçamento do painel da estrutura. A última linha (ações ou "Última configuração")
+   encostava na borda de baixo do cartão; os blocos ficam com o mesmo respiro entre si. */
+#ic-condominium-structure .ic-structure-status{margin-top:18px}
+#ic-condominium-structure .ic-estrutura-acoes{margin-top:14px}
+#ic-condominium-structure .ic-estrutura-desfazer{margin-top:14px;justify-content:space-between;line-height:1.45}
+#ic-condominium-structure .ic-estrutura-desfazer>span{flex:1 1 320px;min-width:0}
+#ic-condominium-structure .ic-estrutura-desfazer>button{flex:0 0 auto}
+#ic-condominium-structure>.ic-estrutura-acoes:last-child,
+#ic-condominium-structure>.ic-estrutura-desfazer:last-child,
+#ic-condominium-structure>.ic-structure-status:last-child{margin-bottom:24px}
+@media (max-width:600px){
+  #ic-condominium-structure .ic-structure-status{margin-top:14px}
+  #ic-condominium-structure>.ic-estrutura-acoes:last-child,
+  #ic-condominium-structure>.ic-estrutura-desfazer:last-child{margin-bottom:18px}
+  #ic-condominium-structure .ic-estrutura-desfazer>button{flex:1 1 100%;justify-content:center}
+}
