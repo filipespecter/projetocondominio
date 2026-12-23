@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import AuthController from "../controllers/AuthController.js";
+import { lerPreferencias, salvarPreferencias } from "../services/UiPreferenceService.js";
 
 import {
   validateLogin,
@@ -95,6 +96,25 @@ authRoutes.get(
       next
     )
 );
+
+/**
+ * Preferências de tela do usuário logado (ex.: ordem dos apartamentos).
+ *
+ * GET /api/v1/auth/preferences/:tela
+ * PUT /api/v1/auth/preferences/:tela
+ */
+authRoutes.get("/preferences/:tela", authMiddleware, async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, data: await lerPreferencias(req.user.id, req.params.tela) });
+  } catch (e) { next(e); }
+});
+
+authRoutes.put("/preferences/:tela", requireTrustedOrigin, authMiddleware, async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await salvarPreferencias(req.user.id, req.params.tela, req.body ?? {}) });
+  } catch (e) { next(e); }
+});
 
 /**
  * Registra o logout do usuário.

@@ -550,6 +550,8 @@ model User {
   lastLoginAt         DateTime?
   lastLogoutAt        DateTime?
   passwordChangedAt   DateTime?
+  // Preferências de tela do próprio usuário (ex.: ordem dos apartamentos). 22/12/2026.
+  uiPreferences       Json?
   securityVersion     Int       @default(1)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

@@ -21,10 +21,10 @@ test("exclusão mostra se foi definitiva", () => {
   assert.match(ler("../Services/residentApi.js"), /return response \?\? null;/);
 });
 
-test("Apartamentos: ordem e filtros ficam no endereço e sobrevivem ao atualizar", () => {
+test("Apartamentos: filtros ficam no endereço e sobrevivem ao atualizar (ordem: salva no usuário, ver 22/12 noite)", () => {
   const t = ler("../pages/sindico/Apartamentos.jsx");
   assert.match(t, /useSearchParams/);
-  assert.match(t, /params\.get\("ordem"\) \|\| "original"/);
+  assert.match(t, /params\.get\("andar"\) \|\| ""/);
   assert.match(t, /params\.get\("situacao"\) \|\| "Todos"/);
   assert.match(t, /new URLSearchParams\(window\.location\.search\)/);
   assert.doesNotMatch(t, /localStorage/);
