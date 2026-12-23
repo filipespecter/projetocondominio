@@ -202,3 +202,37 @@
     overflow-y:auto!important;overflow-x:hidden!important;
   }
 }
+
+/* 23/12/2026: plantão no Livro de Ocorrências, encerrar plantão e encomendas de saída. */
+.ic-livro-plantao{margin:0 0 18px;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.45;border:1px solid #c7e7d3;background:#f0fbf4;color:#14532d}
+.ic-livro-plantao.fechado{border-color:#fde2b8;background:#fff8ec;color:#92400e}
+.ic-livro-cancelar{margin-top:8px;width:100%;padding:11px 14px;border-radius:14px;border:1px solid #d9c8f3;background:#fff;color:#5b21b6;font-weight:700;cursor:pointer}
+.ic-livro-nao-salvo{margin:8px 0 0;color:#b45309;font-size:13px;font-weight:700}
+.ic-livro-editar{padding:9px 14px;border-radius:12px;border:1px solid #c4b5fd;background:#f5f3ff;color:#5b21b6;font-weight:700;cursor:pointer;margin-right:8px}
+.ic-encerrar-plantao{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font-weight:800;cursor:pointer}
+.ic-encerrar-plantao:hover{background:rgba(255,255,255,.22)}
+.ic-saidas{margin:26px 0;padding:22px;border-radius:24px;background:#fff;border:1px solid #ece4fb;box-shadow:0 12px 30px rgba(76,29,149,.06)}
+.ic-saidas-topo{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
+.ic-saidas-topo h2{margin:0 0 4px;font-size:20px;color:#2e1065}
+.ic-saidas-topo p{margin:0;color:#6b7280;font-size:14px}
+.ic-saidas-abas{display:flex;gap:6px;flex-wrap:wrap}
+.ic-saidas-abas button{padding:8px 14px;border-radius:999px;border:1px solid #ddd6fe;background:#fff;color:#5b21b6;font-weight:700;cursor:pointer}
+.ic-saidas-abas button.ativa{background:#6d28d9;border-color:#6d28d9;color:#fff}
+.ic-saidas-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:16px;border-radius:18px;background:#faf7ff;border:1px dashed #d8c8f5;margin-bottom:16px}
+.ic-saidas-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:#4c1d95}
+.ic-saidas-form input,.ic-saidas-form select,.ic-saidas-form textarea{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid #d9c8f3;font:inherit;font-weight:400;color:#111827;background:#fff}
+.ic-saidas-form .largo{grid-column:1/-1}
+.ic-saidas-form .acoes{grid-column:1/-1;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.ic-saidas button.primario{padding:11px 18px;border-radius:12px;border:0;background:#6d28d9;color:#fff;font-weight:800;cursor:pointer}
+.ic-saidas button.secundario{padding:10px 16px;border-radius:12px;border:1px solid #d9c8f3;background:#fff;color:#5b21b6;font-weight:700;cursor:pointer}
+.ic-saidas-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.ic-saidas-item{padding:14px 16px;border-radius:16px;border:1px solid #ece4fb;background:#fff;display:grid;gap:6px}
+.ic-saidas-item h3{margin:0;font-size:16px;color:#1f2937}
+.ic-saidas-item p{margin:0;color:#4b5563;font-size:14px;line-height:1.4}
+.ic-saidas-item small{color:#6b7280}
+.ic-saidas-item .tag{justify-self:start;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#fef3c7;color:#92400e}
+.ic-saidas-item .tag.ok{background:#dcfce7;color:#166534}
+.ic-saidas-item .tag.cancelada{background:#f3f4f6;color:#4b5563}
+.ic-saidas-item .botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.ic-saidas-vazio{padding:18px;border-radius:14px;background:#f9fafb;color:#6b7280;text-align:center}
+@media (max-width:600px){.ic-saidas{padding:16px;border-radius:18px}.ic-saidas-form .acoes button{flex:1 1 100%}}

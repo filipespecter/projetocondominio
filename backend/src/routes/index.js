@@ -5,6 +5,7 @@ import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import sessionRoutes from "./session.routes.js";
 import handoverRoutes from "./handover.routes.js";
+import portariaRoutes from "./portaria.routes.js";
 import searchRoutes from "./search.routes.js";
 import onboardingRoutes from "./onboarding.routes.js";
 import apartmentRoutes from "./apartment.routes.js";
@@ -417,6 +418,7 @@ const operationalGuards = [
 ];
 
 router.use("/v1/handovers", ...operationalGuards, handoverRoutes);
+router.use("/v1/portaria", ...operationalGuards, portariaRoutes);
 router.use("/v1/search", ...operationalGuards, searchRoutes);
 
 router.use(

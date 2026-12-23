@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import occurrenceApi from "../../Services/occurrenceApi.js";
 import packageApi from "../../Services/packageApi.js";
 import authApi from "../../Services/authApi.js";
+import portariaApi from "../../Services/portariaApi.js";
+import { useSearchParams } from "react-router-dom";
 import { rotuloUnidade } from "../../utils/unidade.js";
 import { rotuloTurno } from "../../utils/porteiro.js";
 import { IconeCalendario } from "../../components/IconeCalendario.jsx";
@@ -16,19 +18,36 @@ function OcorrenciasPorteiro() {
   const [novaOcorrencia,setNovaOcorrencia]=useState(estadoInicial);
   const [busca,setBusca]=useState("");
   const [abaAtiva,setAbaAtiva]=useState("encaminhadas");
+  // 23/12/2026: plantão de 12h. Registros feitos no plantão aberto podem ser editados.
+  const [plantao,setPlantao]=useState(null);
+  const [editandoId,setEditandoId]=useState(null);
+  const [salvo,setSalvo]=useState(true);
+  const [params,setParams]=useSearchParams();
+  const PASSAGEM="Passagem de plantão";
   const typeBack={"Ocorrência":"OCCURRENCE","Reclamação":"COMPLAINT","Sugestão":"SUGGESTION","Solicitação":"REQUEST"};
   const priorityBack={"Baixa":"LOW","Média":"MEDIUM","Alta":"HIGH","Urgente":"URGENT"};
   const statusFront={NEW:"Novo",FORWARDED:"Encaminhada",IN_REVIEW:"Em Tratamento",IN_PROGRESS:"Em Tratamento",RESOLVED:"Resolvido",CLOSED:"Fechado",CANCELED:"Cancelado"};
   function mapItem(i){return {...i,tipo:i.type==="COMPLAINT"?"Reclamação":i.type==="SUGGESTION"?"Sugestão":i.type==="REQUEST"?"Solicitação":"Ocorrência",tipoRegistro:i.type,categoria:i.category??"",prioridade:i.priority==="LOW"?"Baixa":i.priority==="HIGH"?"Alta":i.priority==="URGENT"?"Urgente":"Média",titulo:i.title??"",descricao:i.description??"",status:statusFront[i.status]??i.status,apartamento:rotuloUnidade(i.apartment)||(i.apartment?.number?`Apto ${i.apartment.number}`:""),origem:ORIGENS[i.origin]??"Registro",data:i.createdAt?new Date(i.createdAt).toLocaleDateString("pt-BR"):"",hora:i.createdAt?new Date(i.createdAt).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"",porteiroNome:i.createdBy?.name??"",turno:rotuloTurno(i.shift),plantao:i.dutyDate?new Date(String(i.dutyDate).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"",resolucao:i.resolution??"",cienteEm:i.readByManagerAt?new Date(i.readByManagerAt).toLocaleString("pt-BR"):"",respostasSindico:(i.replies??[]).filter(r=>!r.internal).map(r=>({id:r.id,texto:r.message,autor:r.author?.name??"Síndico",data:r.createdAt?new Date(r.createdAt).toLocaleString("pt-BR"):""}))};}
   async function carregar(){try{const data=await occurrenceApi.list();setOcorrencias((data??[]).map(mapItem));}catch(e){notify(e?.message??"Não foi possível carregar ocorrências.","error");}}
   useEffect(()=>{packageApi.apartmentsDirectory().then(a=>setApartamentos((a??[]).map(ap=>({id:ap.id,rotulo:rotuloUnidade(ap)||`Apto ${ap.number}`,bloco:String(ap.block??""),numero:String(ap.number??"")})).sort((x,y)=>x.bloco.localeCompare(y.bloco,"pt-BR",{numeric:true})||x.numero.localeCompare(y.numero,"pt-BR",{numeric:true})))).catch(()=>{});authApi.me().then(u=>setMeuId(u?.id??null)).catch(()=>{});},[]);
-  useEffect(()=>{carregar();},[]);
+  useEffect(()=>{carregar();portariaApi.plantao().then(setPlantao).catch(()=>setPlantao(null));},[]);
+  // Veio do "Encerrar plantão": já abre o formulário da passagem de plantão.
+  useEffect(()=>{if(params.get("passagem")!=="1")return;const d=new Date();setNovaOcorrencia(o=>({...o,categoria:PASSAGEM,prioridade:"Média",titulo:`Passagem de plantão ${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")} - ${turnoAtual()}`}));const p=new URLSearchParams(params);p.delete("passagem");setParams(p,{replace:true});setTimeout(()=>document.getElementById("ic-livro-descricao")?.focus(),300);},[params]);
+  // Texto digitado e não salvo: avisa antes de fechar/atualizar a página.
+  useEffect(()=>{if(salvo)return undefined;const f=e=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",f);return ()=>window.removeEventListener("beforeunload",f);},[salvo]);
+  const inicioPlantao=plantao?.startedAt?new Date(plantao.startedAt):null;
+  function editavel(item){return Boolean(plantao?.open&&inicioPlantao&&meuId&&item.createdByUserId===meuId&&["Novo","Encaminhada"].includes(item.status)&&new Date(item.createdAt)>=inicioPlantao);}
+  const hora=d=>d?new Date(d).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
+  function editar(item){setEditandoId(item.id);setNovaOcorrencia({tipo:item.tipo,categoria:item.categoria,prioridade:item.prioridade,titulo:item.titulo,descricao:item.descricao,apartamento:"",apartamentoId:item.apartmentId??"",turno:"",dataPlantao:item.dutyDate?String(item.dutyDate).slice(0,10):"",shiftOriginal:item.shift});setSalvo(true);window.scrollTo({top:0,behavior:"smooth"});}
+  function cancelarEdicao(){setEditandoId(null);setNovaOcorrencia(estadoInicial);setSalvo(true);}
+  const alterar=campos=>{setNovaOcorrencia(o=>({...o,...campos}));setSalvo(false);};
   function turnoAtual(){const h=new Date().getHours();return h<12?"Manhã":h<18?"Tarde":"Noite";}
   function validarOcorrencia(){if(!novaOcorrencia.categoria||String(novaOcorrencia.titulo).trim().length<3||String(novaOcorrencia.descricao).trim().length<5){notify("Preencha categoria, título e descrição.","error");return false;}return true;}
   function limparFormulario(){setNovaOcorrencia(estadoInicial);}
   // Data de hoje no horário local (toISOString usaria UTC e viraria o dia após 21h).
   function hojeLocal(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
-  async function registrarOcorrencia(){if(!validarOcorrencia())return;try{await occurrenceApi.create({apartmentId:novaOcorrencia.apartamentoId||null,type:typeBack[novaOcorrencia.tipo]??"OCCURRENCE",category:novaOcorrencia.categoria,priority:priorityBack[novaOcorrencia.prioridade]??"MEDIUM",title:novaOcorrencia.titulo.trim(),description:novaOcorrencia.descricao.trim(),shift:novaOcorrencia.turno||turnoAtual(),dutyDate:novaOcorrencia.dataPlantao||hojeLocal()});limparFormulario();notify("Ocorrência registrada e encaminhada ao síndico.","success");await carregar();}catch(e){notify(e?.details?.[0]?.message??e?.message??"Não foi possível registrar a ocorrência.","error");}}
+  async function salvarEdicao(){if(!validarOcorrencia())return;try{await occurrenceApi.update(editandoId,{apartmentId:novaOcorrencia.apartamentoId||null,category:novaOcorrencia.categoria,priority:priorityBack[novaOcorrencia.prioridade]??"MEDIUM",title:novaOcorrencia.titulo.trim(),description:novaOcorrencia.descricao.trim()});setEditandoId(null);limparFormulario();setSalvo(true);notify("Registro atualizado.","success");await carregar();}catch(e){notify(e?.details?.[0]?.message??e?.message??"Não foi possível salvar as alterações.","error");}}
+  async function registrarOcorrencia(){if(!validarOcorrencia())return;try{await occurrenceApi.create({apartmentId:novaOcorrencia.apartamentoId||null,type:typeBack[novaOcorrencia.tipo]??"OCCURRENCE",category:novaOcorrencia.categoria,priority:priorityBack[novaOcorrencia.prioridade]??"MEDIUM",title:novaOcorrencia.titulo.trim(),description:novaOcorrencia.descricao.trim(),shift:novaOcorrencia.turno||turnoAtual(),dutyDate:novaOcorrencia.dataPlantao||hojeLocal()});limparFormulario();setSalvo(true);notify(novaOcorrencia.categoria===PASSAGEM?"Passagem de plantão registrada. Agora você já pode encerrar o plantão.":"Ocorrência registrada e encaminhada ao síndico. Você pode editar durante o plantão.","success");await carregar();portariaApi.plantao().then(setPlantao).catch(()=>{});}catch(e){notify(e?.details?.[0]?.message??e?.message??"Não foi possível registrar a ocorrência.","error");}}
   async function excluirRegistro(id){if(!await confirmDialog("Deseja cancelar este registro? Ele sai da lista de encaminhadas ao síndico.",{title:"Cancelar registro",danger:true,confirmText:"Cancelar registro",cancelText:"Voltar"}))return;try{await occurrenceApi.cancel(id);notify("Registro cancelado.","success");await carregar();}catch(e){notify(e?.message??"Não foi possível cancelar a ocorrência.","error");}}
   function correspondeBusca(item){const t=busca.toLowerCase();return item.titulo?.toLowerCase().includes(t)||item.descricao?.toLowerCase().includes(t)||item.categoria?.toLowerCase().includes(t)||item.apartamento?.toLowerCase().includes(t)||item.origem?.toLowerCase().includes(t)||item.status?.toLowerCase().includes(t);}
   const encaminhadas=ocorrencias.filter(i=>i.status!=="Resolvido"&&i.status!=="Fechado"&&i.status!=="Cancelado"&&correspondeBusca(i));
@@ -137,12 +156,20 @@ function OcorrenciasPorteiro() {
         </div>
       </div>
 
+      {plantao && (
+        <div className={`ic-livro-plantao ${plantao.open ? "aberto" : "fechado"}`} role="status">
+          {plantao.open
+            ? <>Plantão iniciado às <strong>{hora(plantao.startedAt)}</strong>. Você pode editar os registros deste plantão até <strong>{hora(plantao.endsAt)}</strong>.{plantao.hasHandover ? " Passagem de plantão registrada." : " Antes de encerrar o plantão, registre a passagem de plantão."}</>
+            : <>Plantão encerrado{plantao.endedAt ? ` às ${hora(plantao.endedAt)}` : ""}. Os registros dele não podem mais ser editados.</>}
+        </div>
+      )}
+
       <div className="ic-por-oco-grid" style={styles.mainGrid}>
         <div style={styles.formCard}>
           <div style={styles.sectionTop}>
             <div>
               <h2 style={styles.sectionTitle}>
-                Registrar ocorrência
+                {editandoId ? "Editar registro do plantão" : "Registrar ocorrência"}
               </h2>
 
               <p style={styles.sectionSubtitle}>
@@ -163,10 +190,7 @@ function OcorrenciasPorteiro() {
             style={styles.input}
             value={novaOcorrencia.categoria}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                categoria: e.target.value
-              })
+              alterar({categoria: e.target.value})
             }
           >
             <option value="">
@@ -179,6 +203,7 @@ function OcorrenciasPorteiro() {
             <option>Manutenção</option>
             <option>Convivência</option>
             <option>Outros</option>
+            <option>{PASSAGEM}</option>
           </select>
 
           <label style={styles.label}>
@@ -189,10 +214,7 @@ function OcorrenciasPorteiro() {
             style={styles.input}
             value={novaOcorrencia.prioridade}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                prioridade: e.target.value
-              })
+              alterar({prioridade: e.target.value})
             }
           >
             <option>Baixa</option>
@@ -209,10 +231,7 @@ function OcorrenciasPorteiro() {
             style={styles.input}
             value={novaOcorrencia.turno}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                turno: e.target.value
-              })
+              alterar({turno: e.target.value})
             }
           >
             <option value="">
@@ -232,10 +251,7 @@ function OcorrenciasPorteiro() {
             style={styles.input}
             value={novaOcorrencia.dataPlantao}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                dataPlantao: e.target.value
-              })
+              alterar({dataPlantao: e.target.value})
             }
           />
 
@@ -249,10 +265,7 @@ function OcorrenciasPorteiro() {
             placeholder="Ex: Barulho no bloco A"
             value={novaOcorrencia.titulo}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                titulo: e.target.value
-              })
+              alterar({titulo: e.target.value})
             }
           />
 
@@ -264,10 +277,7 @@ function OcorrenciasPorteiro() {
             style={styles.input}
             value={novaOcorrencia.apartamentoId}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                apartamentoId: e.target.value
-              })
+              alterar({apartamentoId: e.target.value})
             }
           >
             <option value="">Nenhum (área comum / geral)</option>
@@ -281,28 +291,37 @@ function OcorrenciasPorteiro() {
           </label>
 
           <textarea
+            id="ic-livro-descricao"
             style={styles.textarea}
             minLength="10"
             placeholder="Descreva o que aconteceu no plantão..."
             value={novaOcorrencia.descricao}
             onChange={(e) =>
-              setNovaOcorrencia({
-                ...novaOcorrencia,
-                descricao: e.target.value
-              })
+              alterar({descricao: e.target.value})
             }
           />
 
           <button
             style={styles.submitButton}
-            onClick={registrarOcorrencia}
+            onClick={editandoId ? salvarEdicao : registrarOcorrencia}
           >
-            Registrar e encaminhar ao síndico
+            {editandoId ? "Salvar alterações" : "Registrar e encaminhar ao síndico"}
           </button>
+          {editandoId && (
+            <button type="button" className="ic-livro-cancelar" onClick={cancelarEdicao}>
+              Cancelar edição
+            </button>
+          )}
+          {!salvo && (
+            <p className="ic-livro-nao-salvo" role="status">
+              ⚠ Texto ainda não salvo. Clique em “{editandoId ? "Salvar alterações" : "Registrar"}” para não perder.
+            </p>
+          )}
 
           <p style={styles.formHint}>
             O porteiro não precisa resolver ou fechar a ocorrência.
-            A resolução será feita depois pelo síndico.
+            A resolução será feita depois pelo síndico. Depois de registrar, você pode
+            editar o texto (por exemplo, para ir completando o livro) até o fim do plantão.
           </p>
         </div>
 
@@ -493,6 +512,11 @@ function OcorrenciasPorteiro() {
                       item.createdByUserId === meuId &&
                       !["Resolvido", "Fechado", "Cancelado"].includes(item.status) && (
                       <div style={styles.actions}>
+                        {editavel(item) && (
+                          <button type="button" className="ic-livro-editar" onClick={() => editar(item)}>
+                            Editar (até {hora(plantao?.endsAt)})
+                          </button>
+                        )}
                         <button
                           style={styles.deleteButton}
                           onClick={() =>

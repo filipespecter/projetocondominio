@@ -470,6 +470,7 @@ model Condominium {
   approvedBy User? @relation("CondominiumApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
   rejectedBy User? @relation("CondominiumRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: SetNull)
 
+  packageDispatches PackageDispatch[]
   @@index([status])
   @@index([createdAt])
   @@index([approvedAt])
@@ -596,6 +597,7 @@ model User {
   handoversResolved ShiftHandover[] @relation("HandoverResolver")
   handoverAcknowledgements ShiftHandoverAck[]
 
+  packageDispatchesCreated PackageDispatch[] @relation("PackageDispatchCreatedBy")
   @@unique([condominiumId, username])
   @@unique([condominiumId, email])
   @@index([condominiumId, role, status])
@@ -649,6 +651,7 @@ model Apartment {
   providerAccesses ProviderAccess[]
   privateServiceRequests PrivateServiceRequest[]
 
+  packageDispatches PackageDispatch[]
   @@unique([condominiumId, block, number])
   @@index([condominiumId, status])
   @@unique([id, condominiumId])
@@ -684,6 +687,7 @@ model Resident {
   invitedVisitors  Visitor[] @relation("VisitorInvitedByResident")
   privateServiceRequests PrivateServiceRequest[]
 
+  packageDispatches PackageDispatch[]
   @@index([condominiumId, apartmentId])
   @@index([condominiumId, isPrimary])
   @@index([deletedAt])
@@ -705,6 +709,9 @@ model Doorman {
   condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
   user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
 
+  // Plantão atual (23/12/2026): começa no login e dura 12h, ou até "Encerrar plantão".
+  dutyStartedAt DateTime?
+  dutyEndedAt   DateTime?
   @@unique([condominiumId, code])
   @@index([condominiumId, shift])
   @@index([deletedAt])
@@ -1826,4 +1833,35 @@ model WahaProvisioning {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([state, nextAttemptAt])
+}
+
+/// Encomenda de SAÍDA (23/12/2026): o morador deixa na portaria algo para uma pessoa de fora
+/// buscar (amigo, Uber, motoboy). A portaria registra e depois dá baixa de quem levou.
+model PackageDispatch {
+  id                         String    @id @default(uuid()) @db.Uuid
+  condominiumId              String    @db.Uuid
+  apartmentId                String    @db.Uuid
+  residentId                 String?   @db.Uuid
+  description                String    @db.VarChar(300)
+  recipientName              String    @db.VarChar(120)
+  recipientInfo              String?   @db.VarChar(160)
+  notes                      String?   @db.VarChar(500)
+  status                     String    @default("WAITING") @db.VarChar(16)
+  createdByUserId            String    @db.Uuid
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+  pickedUpAt                 DateTime?
+  pickedUpByName             String?   @db.VarChar(120)
+  pickedUpDocument           String?   @db.VarChar(40)
+  pickedUpRegisteredByUserId String?   @db.Uuid
+  canceledAt                 DateTime?
+  cancelReason               String?   @db.VarChar(300)
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  apartment   Apartment   @relation(fields: [apartmentId], references: [id], onDelete: Restrict)
+  resident    Resident?   @relation(fields: [residentId], references: [id], onDelete: SetNull)
+  createdBy   User        @relation("PackageDispatchCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([condominiumId, status, createdAt])
+  @@index([apartmentId])
 }

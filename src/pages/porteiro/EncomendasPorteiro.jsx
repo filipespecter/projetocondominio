@@ -1,3 +1,4 @@
+import SaidaEncomendas from "../../components/SaidaEncomendas.jsx";
 import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
 import PortariaMessaging from "../../components/PortariaMessaging.jsx";
 import { useEffect, useState } from "react";
@@ -317,6 +318,9 @@ function EncomendasPorteiro() {
           </div>
         </div>
       </div>
+      {/* 23/12/2026: fluxo contrário - o morador deixa para alguém de fora buscar. */}
+      <SaidaEncomendas />
+
       {(() => {
         const aguardandoAviso = encomendas.filter((e) => e.status === "Recebido");
         const visiveis = verTodosAvisos ? aguardandoAviso : aguardandoAviso.slice(0, 5);

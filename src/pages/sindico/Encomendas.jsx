@@ -7,6 +7,7 @@ import "./EncomendasReferencia.css";
 import api from "../../Services/api.js";
 import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
 import PlantaoPorteiros from "../../components/PlantaoPorteiros.jsx";
+import SaidaEncomendas from "../../components/SaidaEncomendas.jsx";
 import PackageNoticeButton, { AvisoStatus } from "../../components/PackageNoticeButton.jsx";
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
 import { confirmDialog, notify, promptDialog } from "../../components/GlobalDialogs.jsx";
@@ -486,6 +487,7 @@ function Encomendas() {
         </div>
       </section>}
       {(closureOpen||activeUnit)&&<div id="encomendas-fechamento" className="ic-pkg-closure"><MonthlyClosure embedded/></div>}
+      <SaidaEncomendas/>
       <PlantaoPorteiros/>
       {liveError&&<p role="alert" className="ic-pkg-failed">{liveError} Os dados podem estar desatualizados.</p>}
       {avisoNovo&&<PackageNoticeButton key={avisoNovo} id={avisoNovo} autoOpen hideButton onDone={()=>{setAvisoNovo(null);carregar();}}/>}
