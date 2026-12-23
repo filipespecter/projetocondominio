@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authorizeRoles } from "../middlewares/authMiddleware.js";
-import { sugerirParaCondominio, usuarioEmUso, validarFormato, MENSAGEM_USUARIO_EM_USO } from "../services/UsernameService.js";
+import { sugerirParaCondominio, usuarioEmUso, validarFormato, conferirPadraoNoCondominio, MENSAGEM_USUARIO_EM_USO } from "../services/UsernameService.js";
 
 /**
  * Padrão de usuário (síndico/gestor do condomínio):
@@ -34,6 +34,16 @@ usernameRoutes.get("/available", async (req, res, next) => {
   try {
     res.set("Cache-Control", "no-store");
     res.json({ success: true, data: await disponibilidade(req.query) });
+  } catch (e) { next(e); }
+});
+
+// GET /api/v1/usernames/pattern?usuario=js1&nome=José%20Suárez → { segue, sugestao, exemplo }
+usernameRoutes.get("/pattern", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const usuario = String(req.query.usuario ?? "").slice(0, 60);
+    const nome = String(req.query.nome ?? "").slice(0, 160);
+    res.json({ success: true, data: await conferirPadraoNoCondominio(req.user.condominiumId, { usuario, nome }) });
   } catch (e) { next(e); }
 });
 

@@ -38,7 +38,8 @@ const residentApi = {
 
   async remove(id) {
     const response = await api.delete(`/v1/residents/${id}`);
-    return response?.data ?? null;
+    // Devolve a resposta inteira: a mensagem diz se a exclusão foi definitiva (22/12/2026).
+    return response ?? null;
   },
 };
 

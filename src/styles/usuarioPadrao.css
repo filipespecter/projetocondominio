@@ -11,3 +11,7 @@
 .ic-usuario-padrao-erro{font-size:12.5px;line-height:1.4;color:#b91c1c;font-weight:800}
 .ic-usuario-padrao-refazer{justify-self:start;border:0;background:none;color:#6d28d9;font-weight:800;font-size:12px;padding:2px 0;cursor:pointer;text-decoration:underline;font-family:inherit}
 @media(max-width:480px){.ic-usuario-padrao-campo>input{padding-right:12px}.ic-usuario-padrao-selo{position:static;transform:none;justify-self:start;display:inline-block;margin-top:4px}}
+
+/* 22/12/2026: aviso de usuário fora do padrão (não bloqueia). */
+.ic-usuario-padrao-aviso { display: block; margin-top: 4px; color: #92400e; font-size: 12px; line-height: 1.4; }
+.ic-usuario-padrao-aviso button { border: 0; background: none; padding: 0; color: #6d28d9; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: inherit; }

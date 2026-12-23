@@ -11,7 +11,7 @@ import reservationApi from "../../Services/reservationApi";
 import { mascaraTelefone, mascaraDocumento } from "../../utils/mascaras.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
-import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
+import UsuarioPadrao, { confirmarUsuarioPadrao } from "../../components/UsuarioPadrao.jsx";
 import usernameApi from "../../Services/usernameApi.js";
 import configurationApi from "../../Services/configurationApi.js";
 
@@ -212,6 +212,7 @@ function Moradores() {
 
   async function salvarMorador() {
     if (saving || !validarMorador()) return;
+    if (!editId && novoMorador.usuario.trim() && !await confirmarUsuarioPadrao(novoMorador.usuario, novoMorador.nome)) return;
     setSaving(true);
     const payload = {
       apartmentId: novoMorador.apartamentoId,
@@ -263,7 +264,7 @@ function Moradores() {
 
   async function excluirMorador(id) {
     const morador = moradores.find((m) => m.id === id);
-    if (!await confirmDialog("Deseja realmente excluir este morador?", { title: "Excluir morador", danger: true, confirmText: "Excluir" })) return;
+    if (!await confirmDialog("Deseja realmente excluir este morador?\n\nSe ele não tiver histórico (encomendas, visitas, reservas...), o cadastro e o usuário são apagados definitivamente. Se tiver, o histórico é mantido. Nos dois casos o nome de usuário e o e-mail ficam livres para um novo cadastro.", { title: "Excluir morador", danger: true, confirmText: "Excluir" })) return;
     const reservas = await reservasAtivasDoMorador(morador);
     let cancelarReservas = false;
     if (reservas.length) {
@@ -285,8 +286,9 @@ function Moradores() {
         try { await reservationApi.cancel(r.id); } catch { falhas.push(r); }
       }
     }
+    let resultado;
     try {
-      await residentApi.remove(id);
+      resultado = await residentApi.remove(id);
     } catch (error) {
       notify(error?.message ?? "Não foi possível excluir o morador.", "error");
       await carregar();
@@ -298,6 +300,8 @@ function Moradores() {
         : `Morador excluído e ${reservas.length} reserva(s) cancelada(s).`, falhas.length ? "error" : "success");
     } else if (reservas.length) {
       notify(`Morador excluído. ${reservas.length} reserva(s) mantida(s) na agenda.`, "info");
+    } else {
+      notify(resultado?.message ?? "Morador excluído.", "success");
     }
     await carregar();
   }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import prisma from "../config/prisma.js";
 import BaseService from "./BaseService.js";
+import UserPurgeService from "./UserPurgeService.js";
 import UserService from "./UserService.js";
 import AuditLogService from "./AuditLogService.js";
 
@@ -973,6 +974,15 @@ class ResidentService extends BaseService {
       condominiumId
     );
 
+    // 22/12/2026: exclusão definitiva. Sem histórico, cadastro e usuário saem do banco; com
+    // histórico, o cadastro fica arquivado e o usuário perde login/e-mail/senha. Nos dois casos
+    // o nome de usuário e o e-mail ficam livres para um novo cadastro.
+    const exclusao = await UserPurgeService.excluirCadastroEUsuario({
+      tabela: "Resident",
+      cadastroId: id,
+      userId: before.userId,
+    });
+
     await this.syncApartmentOccupancy(
       before.apartmentId,
       condominiumId
@@ -984,14 +994,17 @@ class ResidentService extends BaseService {
       module: "RESIDENT",
       referenceId: id,
       beforeData: before,
-      details:
-        "Morador removido e acesso desativado.",
+      details: exclusao.definitivo
+        ? "Morador excluído definitivamente (sem histórico): cadastro e usuário apagados do banco."
+        : `Morador excluído; cadastro arquivado só para o histórico (${exclusao.historico.map((h) => h.tabela).join(", ")}). Usuário de login, e-mail e senha removidos.`,
       requestContext,
     });
 
     return {
-      message:
-        "Morador removido com sucesso.",
+      message: exclusao.definitivo
+        ? "Morador excluído definitivamente. O nome de usuário já pode ser usado de novo."
+        : "Morador excluído. Ele tinha histórico no sistema, que foi mantido; o nome de usuário e o e-mail já podem ser usados de novo.",
+      definitivo: exclusao.definitivo,
     };
   }
 

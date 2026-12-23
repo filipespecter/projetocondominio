@@ -1,4 +1,5 @@
-import { validarNovoUsuario } from "./UsernameService.js";
+import { liberarAcesso } from "./UserPurgeService.js";
+import { validarNovoUsuario, contaExcluida } from "./UsernameService.js";
 import { validatePasswordPolicy } from "../utils/PasswordPolicy.js";
 import BaseService from "./BaseService.js";
 import AuthService from "./AuthService.js";
@@ -202,7 +203,14 @@ class UserService extends BaseService {
           condominiumId
         );
 
+      // E-mail de conta já excluída fica livre (22/12/2026).
       if (
+        existingEmail &&
+        existingEmail.id !== ignoredUserId &&
+        await contaExcluida(existingEmail.id)
+      ) {
+        await liberarAcesso(existingEmail.id);
+      } else if (
         existingEmail &&
         existingEmail.id !== ignoredUserId
       ) {

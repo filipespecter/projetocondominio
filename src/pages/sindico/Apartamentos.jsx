@@ -7,6 +7,7 @@ import { rotulosDoTipo } from "../../utils/estruturaAndares.js";
 import api from "../../Services/api.js";
 import { confirmDialog, notify } from "../../components/GlobalDialogs.jsx";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import apartmentApi from "../../Services/apartmentApi";
 import { Link } from "react-router-dom";
 
@@ -33,9 +34,20 @@ function Apartamentos() {
   const [versaoLista, setVersaoLista] = useState(0);
   const [mostrarModal, setMostrarModal] = useState(false);
   const [busca, setBusca] = useState("");
-  const [ordem,setOrdem]=useState("original"),[piso,setPiso]=useState(""),[torre,setTorre]=useState("");
+  // 22/12/2026: ordem e filtros ficam no endereço da página (?ordem=&andar=&bloco=&situacao=),
+  // então continuam como o síndico escolheu ao atualizar a página (sem guardar nada no navegador).
+  const [params, setParams] = useSearchParams();
+  const definirParam = (chave, valor, padrao = "") => {
+    // Parte do endereço atual da página: duas escolhas seguidas não apagam uma à outra.
+    const novo = new URLSearchParams(window.location.search);
+    if (!valor || valor === padrao) novo.delete(chave); else novo.set(chave, valor);
+    setParams(novo, { replace: true });
+  };
+  const ordem = params.get("ordem") || "original", piso = params.get("andar") || "", torre = params.get("bloco") || "";
+  const setOrdem = (v) => definirParam("ordem", v, "original"), setPiso = (v) => definirParam("andar", v), setTorre = (v) => definirParam("bloco", v);
   const comparar=(a,b)=>String(a).localeCompare(String(b),"pt-BR",{numeric:true,sensitivity:"base"});
-  const [filtroStatus, setFiltroStatus] = useState("Todos");
+  const filtroStatus = params.get("situacao") || "Todos";
+  const setFiltroStatus = (v) => definirParam("situacao", v, "Todos");
   const [novoAp, setNovoAp] = useState(estadoInicialApartamento);
   const [editId, setEditId] = useState(null);
 

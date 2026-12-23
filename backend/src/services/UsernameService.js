@@ -90,19 +90,50 @@ export function validarFormato(usuario) {
   return u;
 }
 
-/** Algum usuário (de qualquer condomínio, da Central ou já excluído) usa este nome? */
-export async function usuarioEmUso(usuario, { ignorarUserId = null, db = prisma } = {}) {
+/**
+ * Conta excluída (22/12/2026): marcada como excluída ou morador/porteiro sem nenhum cadastro ativo.
+ * O nome de uma conta assim fica livre para um novo cadastro.
+ */
+export async function contaExcluida(userId, db = prisma) {
+  if (!db.user?.findUnique || !db.resident?.count || !db.doorman?.count) return false; // sem como conferir: trata como em uso
+  const u = await db.user.findUnique({ where: { id: userId }, select: { role: true, deletedAt: true } });
+  if (!u) return true;
+  if (u.deletedAt) return true;
+  if (!["RESIDENT", "DOORMAN"].includes(u.role)) return false;
+  const [total, ativos] = await Promise.all([
+    Promise.all([db.resident.count({ where: { userId } }), db.doorman.count({ where: { userId } })]).then(([a, b]) => a + b),
+    Promise.all([db.resident.count({ where: { userId, deletedAt: null } }), db.doorman.count({ where: { userId, deletedAt: null } })]).then(([a, b]) => a + b),
+  ]);
+  return total > 0 && ativos === 0;
+}
+
+async function donosDoNome(usuario, { ignorarUserId = null, db = prisma } = {}) {
   const u = String(usuario ?? "").trim().toLowerCase();
-  if (!u) return false;
-  const achado = await db.user.findFirst({
-    where: { username: { equals: u, mode: "insensitive" }, ...(ignorarUserId ? { id: { not: ignorarUserId } } : {}) },
-    select: { id: true },
-  });
-  return Boolean(achado);
+  if (!u) return [];
+  const where = { username: { equals: u, mode: "insensitive" }, ...(ignorarUserId ? { id: { not: ignorarUserId } } : {}) };
+  if (!db.user.findMany) { const um = await db.user.findFirst({ where, select: { id: true } }); return um ? [um] : []; }
+  return db.user.findMany({ where, select: { id: true } });
+}
+
+/** Algum usuário ATIVO (de qualquer condomínio ou da Central) usa este nome? Contas excluídas não contam. */
+export async function usuarioEmUso(usuario, { ignorarUserId = null, db = prisma } = {}) {
+  for (const dono of await donosDoNome(usuario, { ignorarUserId, db })) {
+    if (!(await contaExcluida(dono.id, db))) return true;
+  }
+  return false;
+}
+
+/** No momento do cadastro: tira o nome de contas já excluídas (só delas), para o novo usuário poder usá-lo. */
+export async function liberarNomeDeExcluidos(usuario, { ignorarUserId = null, db = prisma } = {}) {
+  const { liberarAcesso } = await import("./UserPurgeService.js");
+  for (const dono of await donosDoNome(usuario, { ignorarUserId, db })) {
+    if (await contaExcluida(dono.id, db)) await liberarAcesso(dono.id, db);
+  }
 }
 
 export async function garantirDisponivel(usuario, opcoes = {}) {
   if (await usuarioEmUso(usuario, opcoes)) throw new ApiError(MENSAGEM_USUARIO_EM_USO, 409);
+  await liberarNomeDeExcluidos(usuario, opcoes);
 }
 
 /** Usuário novo ou alterado: formato + único no sistema. Devolve o usuário normalizado. */
@@ -110,6 +141,35 @@ export async function validarNovoUsuario(usuario, opcoes = {}) {
   const u = validarFormato(usuario);
   await garantirDisponivel(u, opcoes);
   return u;
+}
+
+/**
+ * O usuário segue o padrão? (22/12/2026: fora do padrão o sistema sugere e pede confirmação,
+ * mas deixa criar; usuários antigos não são afetados.)
+ * Padrão: começa pelo primeiro nome (ou o começo dele) e termina com a sigla do condomínio + número.
+ */
+export function seguePadrao(usuario, { nome, sigla }) {
+  const u = String(usuario ?? "").trim().toLowerCase();
+  const s = normalizarParte(sigla);
+  const primeiro = partesDoNome(nome)[0] ?? "";
+  if (!u || !s) return false;
+  const fim = u.match(new RegExp(`^([a-z]+)${s}\\d{2,3}$`));
+  if (!fim) return false;
+  if (!primeiro) return true;
+  const inicio = primeiro.slice(0, Math.min(4, primeiro.length));
+  return fim[1].length >= 3 && fim[1].startsWith(inicio);
+}
+
+export async function conferirPadraoNoCondominio(condominiumId, { usuario, nome }) {
+  const condominio = await prisma.condominium.findUnique({ where: { id: condominiumId }, select: { name: true, settings: true } });
+  if (!condominio) throw new ApiError("Condomínio não encontrado.", 404);
+  const sigla = siglaDoCondominio(condominio);
+  const segue = seguePadrao(usuario, { nome, sigla });
+  let sugestao = "";
+  if (!segue && partesDoNome(nome).length) {
+    try { sugestao = (await sugerirUsuario({ nome, sigla })).usuario; } catch { sugestao = ""; }
+  }
+  return { usuario: String(usuario ?? "").trim().toLowerCase(), segue, sugestao, sigla, exemplo: montarUsuario({ primeiro: "carlos", outro: "eduardo", sigla, numero: 1 }) };
 }
 
 /** Sugestão livre para um nome completo e uma sigla. */
@@ -132,5 +192,5 @@ export async function sugerirParaCondominio(condominiumId, { nome, outro, sigla 
 
 export default {
   USUARIO_MAX, MENSAGEM_USUARIO_EM_USO, normalizarParte, partesDoNome, siglaPadrao, normalizarSigla, siglaDoCondominio,
-  montarUsuario, opcoesDoNome, validarFormato, usuarioEmUso, garantirDisponivel, validarNovoUsuario, sugerirUsuario, sugerirParaCondominio,
+  montarUsuario, opcoesDoNome, validarFormato, contaExcluida, usuarioEmUso, liberarNomeDeExcluidos, garantirDisponivel, validarNovoUsuario, sugerirUsuario, sugerirParaCondominio,
 };

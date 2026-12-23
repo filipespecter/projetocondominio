@@ -8,7 +8,7 @@ import "../../styles/infinityModules.css";
 import { rotulo, traduzirDetalhesAuditoria } from "../../utils/rotulosPtBr.js";
 import { erroSenha } from "../../utils/senhaPolicy.js";
 import SenhaInput from "../../components/SenhaInput.jsx";
-import UsuarioPadrao from "../../components/UsuarioPadrao.jsx";
+import UsuarioPadrao, { confirmarUsuarioPadrao } from "../../components/UsuarioPadrao.jsx";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -113,6 +113,7 @@ function Porteiros() {
 
   async function salvarPorteiro() {
     if (!validarPorteiro()) return;
+    if (!editId && novoPorteiro.usuario.trim() && !await confirmarUsuarioPadrao(novoPorteiro.usuario, novoPorteiro.nome)) return;
     const shift = shiftBack[novoPorteiro.turno] ?? "OTHER";
     const payload = {
       name: novoPorteiro.nome.trim(),
@@ -144,8 +145,8 @@ function Porteiros() {
   }
 
   async function excluirPorteiro(id) {
-    if (!await confirmDialog("Deseja realmente excluir este porteiro?")) return;
-    try { await doormanApi.remove(id); await carregar(); }
+    if (!await confirmDialog("Deseja realmente excluir este porteiro?\n\nSe ele não tiver histórico, o cadastro e o usuário são apagados definitivamente. Se tiver, o histórico é mantido. Nos dois casos o nome de usuário e o e-mail ficam livres para um novo cadastro.", { title: "Excluir porteiro", danger: true, confirmText: "Excluir" })) return;
+    try { const r = await doormanApi.remove(id); notify(r?.message ?? "Porteiro excluído.", "success"); await carregar(); }
     catch (error) { notify(error?.message ?? "Não foi possível excluir o porteiro.", "error"); }
   }
 
