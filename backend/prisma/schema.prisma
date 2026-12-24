@@ -471,6 +471,7 @@ model Condominium {
   rejectedBy User? @relation("CondominiumRejectedBy", fields: [rejectedByUserId], references: [id], onDelete: SetNull)
 
   packageDispatches PackageDispatch[]
+  packageBatches PackageBatch[]
   @@index([status])
   @@index([createdAt])
   @@index([approvedAt])
@@ -598,6 +599,7 @@ model User {
   handoverAcknowledgements ShiftHandoverAck[]
 
   packageDispatchesCreated PackageDispatch[] @relation("PackageDispatchCreatedBy")
+  packageBatchesCreated PackageBatch[] @relation("PackageBatchCreatedBy")
   @@unique([condominiumId, username])
   @@unique([condominiumId, email])
   @@index([condominiumId, role, status])
@@ -828,6 +830,12 @@ model Package {
   deliveryProofFilePath String?
   deliveryProofMimeType String?
 
+  // Recebimento em lote (24/12/2026): lote de origem e ordem de leitura.
+  batchId       String? @db.Uuid
+  batchSequence Int?
+  batch PackageBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([batchId])
   @@index([condominiumId, status])
   @@index([condominiumId, apartmentId, status])
   @@index([pickupTokenHash])
@@ -1864,4 +1872,24 @@ model PackageDispatch {
 
   @@index([condominiumId, status, createdAt])
   @@index([apartmentId])
+}
+
+// Recebimento de encomendas em lote (24/12/2026). Uma linha por confirmação.
+// idempotencyKey: uma chave por tentativa lógica; repetição idêntica devolve o lote salvo.
+model PackageBatch {
+  id              String   @id @default(uuid()) @db.Uuid
+  condominiumId   String   @db.Uuid
+  createdByUserId String   @db.Uuid
+  idempotencyKey  String   @db.VarChar(64)
+  contentHash     String   @db.VarChar(64)
+  totalItems      Int
+  totalUnits      Int
+  createdAt       DateTime @default(now())
+
+  condominium Condominium @relation(fields: [condominiumId], references: [id], onDelete: Restrict)
+  createdBy   User        @relation("PackageBatchCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  packages    Package[]
+
+  @@unique([condominiumId, idempotencyKey])
+  @@index([condominiumId, createdAt])
 }

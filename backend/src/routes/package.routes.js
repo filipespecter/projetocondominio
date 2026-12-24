@@ -1,4 +1,5 @@
 import dualNotice from "../services/DualChannelPackageNoticeService.js";
+import PackageBatchService from "../services/PackageBatchService.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 const noticeLimiter=rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false});
@@ -68,6 +69,21 @@ packageRoutes.get("/:id/notice-v2/preview", operationalRoles, async(req,res,next
 packageRoutes.post("/:id/notice-v2/confirm", operationalRoles, requireTrustedOrigin, noticeLimiter, async(req,res,next)=>{try{res.json({success:true,data:await dualNotice.confirm(req.user,req.params.id,req.body)});}catch(e){next(e);}});
 packageRoutes.get("/:id/notice-preview", operationalRoles, async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await previewNotice(req.user,req.params.id)});}catch(e){next(e);}});
 packageRoutes.post("/:id/notice-confirm", operationalRoles, requireTrustedOrigin, noticeLimiter, async(req,res,next)=>{try{res.json({success:true,data:await confirmNotice(req.user,req.params.id,req.body)});}catch(e){next(e);}});
+
+/**
+ * Recebimento em lote (24/12/2026), dentro da aba Encomendas.
+ *   POST /api/v1/packages/batches/validate          valida no servidor (não grava)
+ *   POST /api/v1/packages/batches                   confirma uma única vez (chave de confirmação)
+ *   GET  /api/v1/packages/batches/by-key/:key       recupera o resultado após perda de conexão
+ *   GET  /api/v1/packages/batches/:batchId          resultado e situação dos avisos
+ *   POST /api/v1/packages/batches/:batchId/retry    repete somente falhas confirmadas
+ */
+const batchLimiter=rateLimit({windowMs:60000,limit:40,standardHeaders:true,legacyHeaders:false});
+packageRoutes.post("/batches/validate", operationalRoles, requireTrustedOrigin, batchLimiter, async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await PackageBatchService.validate(req.user,req.body??{})});}catch(e){next(e);}});
+packageRoutes.post("/batches", operationalRoles, requireTrustedOrigin, batchLimiter, async(req,res,next)=>{try{const data=await PackageBatchService.confirm(req.user,req.body??{},{requestId:req.id??null});res.status(data.replayed?200:201).json({success:true,message:data.replayed?"Lote já registrado. Nenhum novo registro foi criado.":"Lote registrado.",data});}catch(e){next(e);}});
+packageRoutes.get("/batches/by-key/:key", operationalRoles, async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await PackageBatchService.byKey(req.user,req.params.key)});}catch(e){next(e);}});
+packageRoutes.get("/batches/:batchId", operationalRoles, async(req,res,next)=>{try{res.set("Cache-Control","no-store").json({success:true,data:await PackageBatchService.show(req.user,req.params.batchId)});}catch(e){next(e);}});
+packageRoutes.post("/batches/:batchId/retry", operationalRoles, requireTrustedOrigin, noticeLimiter, async(req,res,next)=>{try{res.json({success:true,data:await PackageBatchService.retry(req.user,req.params.batchId)});}catch(e){next(e);}});
 
 
 /**

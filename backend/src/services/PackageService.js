@@ -11,6 +11,7 @@ import residentRepository from "../repositories/ResidentRepository.js";
 
 import { ApiError } from "../utils/ApiError.js";
 import PickupCredential from "../utils/PickupCredential.js";
+import { unitAddress } from "../utils/unitAddress.js";
 import { saveImageDataUrl, imageAsDataUrl } from "../utils/imageUpload.js";
 
 class PackageService extends BaseService {
@@ -547,7 +548,7 @@ class PackageService extends BaseService {
           packageId: updated.id,
           withdrawnBy: pessoa.withdrawnBy,
           deliveredAt: updated.deliveredAt,
-          apartmentLabel: `${updated.apartment.block} - ${updated.apartment.number}`,
+          apartmentLabel: unitAddress(updated.apartment),
         })
       )
     );
@@ -853,7 +854,7 @@ class PackageService extends BaseService {
               packageRecord.id,
 
             apartmentLabel:
-              `${apartment.block} - ${apartment.number}`,
+              unitAddress(apartment),
           })
       )
     );

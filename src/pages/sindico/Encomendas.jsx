@@ -8,6 +8,7 @@ import api from "../../Services/api.js";
 import RetiradasSemCodigo from "../../components/RetiradasSemCodigo.jsx";
 import PlantaoPorteiros from "../../components/PlantaoPorteiros.jsx";
 import SaidaEncomendas from "../../components/SaidaEncomendas.jsx";
+import RecebimentoLote from "../../components/RecebimentoLote.jsx";
 import PackageNoticeButton, { AvisoStatus } from "../../components/PackageNoticeButton.jsx";
 import {packageNotificationWarning} from "../../utils/packageNotificationStatus.js";
 import { confirmDialog, notify, promptDialog } from "../../components/GlobalDialogs.jsx";
@@ -39,6 +40,7 @@ function Encomendas() {
   const [encomendas, setEncomendas] = useState([]);
   const [moradores, setMoradores] = useState([]);
   const [mostrarModal, setMostrarModal] = useState(false);
+  const [loteAberto, setLoteAberto] = useState(false);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("Pendentes");
   const [novaEncomenda, setNovaEncomenda] = useState(estadoInicialEncomenda);
@@ -445,9 +447,10 @@ function Encomendas() {
       {!activeUnit ? <section className="ic-pkg-panel">
         <header className="ic-pkg-hero">
           <div className="ic-pkg-heading"><span className="ic-pkg-icon"><FiPackage/></span><div><h1>Encomendas</h1><p>Acompanhe as encomendas por unidade.</p></div></div>
-          <div className="ic-pkg-actions"><button type="button" onClick={newPackage}><FiPlus/> Nova encomenda</button><button type="button" onClick={closePanel}><FiCalendar/> Histórico e fechamento</button></div>
+          <div className="ic-pkg-actions"><button type="button" onClick={newPackage}><FiPlus/> Nova encomenda</button><button type="button" aria-expanded={loteAberto} onClick={()=>setLoteAberto(v=>!v)}><FiPackage/> Registrar em lote</button><button type="button" onClick={closePanel}><FiCalendar/> Histórico e fechamento</button></div>
         </header>
         <div className="ic-pkg-content">
+          {loteAberto&&<RecebimentoLote onClose={()=>setLoteAberto(false)} onDone={carregar}/>}
           <div className="ic-pkg-metrics"><span><FiPackage/><strong>{unitOverview?.metrics?.pending??"—"}</strong> pendentes</span><span><FiCheckCircle/><strong>{unitOverview?.metrics?.deliveredToday??"—"}</strong> retiradas hoje</span></div>
           <div className="ic-pkg-filters">
             <label className="ic-pkg-search"><FiSearch aria-hidden="true"/><input aria-label="Buscar unidade, morador ou encomenda" placeholder="Buscar unidade, morador ou encomenda..." value={busca} onChange={e=>{setBusca(e.target.value);setUnitPage(1);setBlock("");}}/></label>

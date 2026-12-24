@@ -1,4 +1,5 @@
 import SaidaEncomendas from "../../components/SaidaEncomendas.jsx";
+import RecebimentoLote from "../../components/RecebimentoLote.jsx";
 import PackageNoticeButton from "../../components/PackageNoticeButton.jsx";
 import PortariaMessaging from "../../components/PortariaMessaging.jsx";
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ function EncomendasPorteiro() {
   const [porteiro, setPorteiro] = useState(null);
   const [pickupMethod, setPickupMethod] = useState(null);
   const [verTodosAvisos, setVerTodosAvisos] = useState(false);
+  const [loteAberto, setLoteAberto] = useState(false);
 
   function mapPackage(item, residentList = []) {
     const resident =
@@ -493,6 +495,15 @@ onClick={() =>
           </span>
         </div>
 
+        {/* 24/12/2026: recebimento em lote ao lado do cadastro individual (clique no apartamento). */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center", marginBottom: "16px" }}>
+          <button type="button" style={{ ...styles.confirmButton, width: "auto", marginTop: 0, padding: "12px 18px" }} aria-expanded={loteAberto} onClick={() => setLoteAberto((v) => !v)}>
+            📦 Registrar em lote
+          </button>
+          <span style={{ fontSize: "0.88rem", color: "#4b5563" }}>Vários volumes de uma vez, com leitor ou digitação.</span>
+        </div>
+
+        {loteAberto && <RecebimentoLote onClose={() => setLoteAberto(false)} onDone={atualizarTela} />}
         <ApartmentGrid onRefresh={atualizarTela} />
       </div>
 
