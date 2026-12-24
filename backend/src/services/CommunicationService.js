@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import ApartmentContactService from "./ApartmentContactService.js";
 import { normalizeWhatsAppPhone } from "../utils/MessagingSecrets.js";
 import PackageCredentialService from "./PackageCredentialService.js";
+import { buildBatchNotice } from "./PackageBatchMessage.js";
 import prisma from "../config/prisma.js";
 import communicationLogRepository from "../repositories/CommunicationLogRepository.js";
 import userRepository from "../repositories/UserRepository.js";
@@ -335,7 +336,11 @@ class CommunicationService {
       let html;
       let attachments;
       let subject=before.subject;
-      if((metadata?.pickupCredential || metadata?.contactNotice || metadata?.dualChannelV1) && before.module==="PACKAGE") {
+      if (before.module === "PACKAGE_BATCH" && metadata?.batchNotice) {
+        // Lote (24/12/2026): códigos montados só agora; o vínculo é conferido de novo a cada tentativa.
+        const built = await buildBatchNotice(before);
+        content = built.content; subject = built.subject; html = built.html;
+      } else if((metadata?.pickupCredential || metadata?.contactNotice || metadata?.dualChannelV1) && before.module==="PACKAGE") {
         const pkg=await prisma.package.findFirst({where:{id:before.referenceId,condominiumId:before.condominiumId,status:"RECEIVED",deletedAt:null}});
         if(!pkg) throw new ApiError("Encomenda não está mais disponível.",409);
         let canPickup=true;

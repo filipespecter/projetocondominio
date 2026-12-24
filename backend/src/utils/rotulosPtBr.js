@@ -88,7 +88,7 @@ export const ROTULOS = {
   SUPPORT_START: "Início de suporte", SUPPORT_END: "Fim de suporte",
 
   // Módulos da auditoria
-  PACKAGE: "Encomendas", VISITOR: "Visitantes", VISITOR_INVITATION: "Convites de visitantes",
+  PACKAGE: "Encomendas", PACKAGE_BATCH: "Encomendas em lote", VISITOR: "Visitantes", VISITOR_INVITATION: "Convites de visitantes",
   PROVIDER_ACCESS: "Acesso de prestadores", SERVICE_PROVIDER: "Prestadores", PRIVATE_SERVICE: "Serviços nos apartamentos",
   RESERVATION: "Reservas", COMMON_AREA: "Áreas comuns", OCCURRENCE: "Ocorrências",
   SHIFT_HANDOVER: "Passagem de serviço", SHIFT_LOG: "Histórico do plantão",

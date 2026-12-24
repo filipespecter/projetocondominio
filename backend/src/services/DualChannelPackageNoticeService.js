@@ -8,6 +8,7 @@ import { normalizeWhatsAppPhone } from "../utils/MessagingSecrets.js";
 import { ApiError } from "../utils/ApiError.js";
 import CommunicationService from "./CommunicationService.js";
 import TenantMessagingService from "./TenantMessagingService.js";
+import { unitAddress } from "../utils/unitAddress.js";
 
 export function noticeRecipients(data) {
   const list = [
@@ -20,7 +21,7 @@ export function noticeRecipients(data) {
     return { ...person, phone, email: person.email?.trim().toLowerCase() || null };
   });
 }
-const apartmentLabelFor = apartment => `${apartment.block ? "Bloco " + apartment.block + ", " : ""}Apto ${apartment.number}`;
+const apartmentLabelFor = apartment => unitAddress(apartment);
 
 export class DualChannelPackageNoticeService {
   constructor(db = prisma, communication = CommunicationService, source = noticeData, messaging = db === prisma ? TenantMessagingService : null) { this.db = db; this.communication = communication; this.source = source; this.messaging = messaging; }
@@ -43,9 +44,11 @@ export class DualChannelPackageNoticeService {
       defaultMode: "BOTH", message: "WhatsApp e e-mail usam a mesma credencial de retirada. Contatos sem autorização de retirada recebem somente o aviso." };
   }
   async history(user,id) {
-    await this.source(user,id);
+    const data=await this.source(user,id);
+    // Encomenda recebida em lote: o aviso agrupado do lote (mesma unidade) também conta (24/12/2026).
+    const batch=data?.pkg?.batchId?[{module:"PACKAGE_BATCH",referenceId:data.pkg.batchId,metadata:{path:["apartmentId"],equals:data.pkg.apartmentId}}]:[];
     const rows=await this.db.communicationLog.findMany({
-      where:{condominiumId:user.condominiumId,module:"PACKAGE",referenceId:id,channel:{in:["WHATSAPP","EMAIL"]}},
+      where:{condominiumId:user.condominiumId,channel:{in:["WHATSAPP","EMAIL"]},OR:[{module:"PACKAGE",referenceId:id},...batch]},
       orderBy:{createdAt:"desc"},take:50,
       select:{id:true,channel:true,recipient:true,status:true,provider:true,lastAttemptAt:true,metadata:true}
     });

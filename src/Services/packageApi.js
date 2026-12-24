@@ -126,6 +126,13 @@ const packageApi = {
     );
   },
 
+  // Recebimento em lote (24/12/2026).
+  async validateBatch(payload) { return unwrap(await api.post("/v1/packages/batches/validate", payload)); },
+  async confirmBatch(payload) { return unwrap(await api.post("/v1/packages/batches", payload)); },
+  async batchByKey(key) { return unwrap(await api.get(`/v1/packages/batches/by-key/${encodeURIComponent(key)}`)); },
+  async batch(id) { return unwrap(await api.get(`/v1/packages/batches/${encodeURIComponent(id)}`)); },
+  async retryBatch(id) { return unwrap(await api.post(`/v1/packages/batches/${encodeURIComponent(id)}/retry`, {})); },
+
   async residentsDirectory() {
     return (
       unwrap(
