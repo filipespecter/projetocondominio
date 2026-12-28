@@ -6,6 +6,7 @@ const providerAccessApi={
   async update(id,payload){return unwrap(await api.patch(`/v1/provider-accesses/${id}`,payload));},
   async entry(id){return unwrap(await api.patch(`/v1/provider-accesses/${id}/entry`,{}));},
   async exit(id){return unwrap(await api.patch(`/v1/provider-accesses/${id}/exit`,{}));},
+  async finish(id,payload={}){return unwrap(await api.patch(`/v1/provider-accesses/${id}/finish`,payload));},
   async cancel(id){return unwrap(await api.patch(`/v1/provider-accesses/${id}/cancel`,{}));},
   async remove(id){return api.delete(`/v1/provider-accesses/${id}`);},
 };

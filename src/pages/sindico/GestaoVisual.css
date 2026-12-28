@@ -36,3 +36,19 @@
   .ic-avisos-table td[data-label="Ações"]{width:auto}
   .ic-occ-acoes{min-width:200px}
 }
+/* 28/12/2026 – Prestadores: alinhamento da tabela de cadastros operacionais. */
+.ic-gestao-visual .ic-pkg-table td{vertical-align:middle}
+.ic-gestao-visual .ic-prest-nowrap{white-space:nowrap;overflow-wrap:normal}
+.ic-gestao-visual .ic-prest-local{overflow-wrap:normal;word-break:normal}
+.ic-gestao-visual .ic-pkg-tag.ic-prest-nowrap{display:inline-flex;align-items:center;gap:5px}
+.ic-gestao-visual td.ic-prest-acoes{width:1%;white-space:nowrap}
+.ic-gestao-visual td.ic-prest-acoes .ic-pkg-row-actions{flex-wrap:nowrap}
+.ic-gestao-visual td.ic-prest-acoes .ic-pkg-action-menu{position:relative}
+.ic-gestao-visual td.ic-prest-acoes .ic-pkg-action-menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:30;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px;width:max-content;min-width:220px;max-width:min(320px,80vw);margin:0;padding:10px;background:#fff;border:1px solid var(--pkg-line);border-radius:12px;box-shadow:0 12px 28px rgba(60,20,110,.16);white-space:normal}
+.ic-gestao-visual td.ic-prest-acoes .ic-pkg-action-menu>div small{margin:0 0 4px;line-height:1.4}
+.ic-gestao-visual td.ic-prest-acoes .ic-pkg-action-menu button{text-align:left;min-height:36px}
+@container (max-width: 860px){
+  .ic-gestao-visual td.ic-prest-acoes{width:auto;white-space:normal}
+  .ic-gestao-visual td.ic-prest-acoes .ic-pkg-row-actions{flex-wrap:wrap}
+  .ic-gestao-visual td.ic-prest-acoes .ic-pkg-action-menu>div{position:static;box-shadow:none;width:auto;min-width:0;margin-top:6px}
+}

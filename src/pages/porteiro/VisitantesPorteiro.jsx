@@ -217,6 +217,21 @@ function VisitantesPorteiro() {
     setForm(estadoInicial);
   }
 
+  // 28/12/2026: reaproveitar o cadastro de quem já visitou (ex.: obra/reforma toda semana).
+  // Os dados vêm das visitas já registradas; o porteiro só confere o apartamento e registra.
+  function usarDadosDoVisitante(v, rolar = false) {
+    setForm({
+      ...estadoInicial,
+      nome: v.nome ?? "",
+      documento: v.documento ?? "",
+      telefone: v.phone ?? "",
+      tipoVisitante: v.tipoVisitante || "Pessoa comum",
+      apartamento: v.apartamentoId ? String(v.apartamentoId) : "",
+    });
+    notify(`Dados de ${v.nome} preenchidos. Confira o apartamento e toque em Cadastrar visitante.`, "info");
+    if (rolar) document.getElementById("ic-novo-visitante")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function buscarApartamento(apartamento) {
     return (
       apartamentos.find(
@@ -375,6 +390,20 @@ function VisitantesPorteiro() {
       cor: "#111827"
     };
   }
+
+  const termoReuso = form.nome.trim().toLowerCase();
+  const docReuso = String(form.documento ?? "").replace(/\D/g, "");
+  const sugestoesVisitante = (termoReuso.length >= 2 || docReuso.length >= 4)
+    ? Object.values(visitantes.reduce((acc, v) => {
+        const nomeOk = termoReuso.length >= 2 && v.nome?.toLowerCase().includes(termoReuso);
+        const docOk = docReuso.length >= 4 && String(v.documento ?? "").replace(/\D/g, "").includes(docReuso);
+        if (!nomeOk && !docOk) return acc;
+        const chave = `${v.nome?.trim().toLowerCase()}|${String(v.documento ?? "").replace(/\D/g, "")}`;
+        if (!acc[chave] || new Date(v.createdAt) > new Date(acc[chave].createdAt)) acc[chave] = v;
+        return acc;
+      }, {})).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5)
+        .filter((v) => !(v.nome === form.nome && (v.documento ?? "") === (form.documento ?? "")))
+    : [];
 
   const visitantesFiltrados =
     visitantes.filter((item) => {
@@ -644,7 +673,7 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
         )}
       </div>
 
-      <div style={styles.formCard}>
+      <div style={styles.formCard} id="ic-novo-visitante">
         <div style={styles.sectionHeader}>
           <div>
             <h2 style={styles.sectionTitle}>
@@ -674,6 +703,18 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
             />
           </label>
 
+          {sugestoesVisitante.length > 0 && (
+            <div style={styles.reusoBox} role="group" aria-label="Visitantes já cadastrados">
+              <span style={styles.reusoTitulo}>Já visitou o condomínio — usar os dados:</span>
+              {sugestoesVisitante.map((v) => (
+                <button key={v.id} type="button" style={styles.reusoItem} onClick={() => usarDadosDoVisitante(v)}>
+                  <strong>{v.nome}</strong>
+                  <span>{[v.documento && `Doc. ${v.documento}`, v.unidade !== "-" && `última visita: ${v.unidade}`, v.data].filter(Boolean).join(" · ")}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           <label style={styles.field}>
             <span style={styles.fieldLabel}>Apartamento *</span>
             <select
@@ -685,7 +726,7 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
               <option value="">Selecione o apartamento</option>
               {apartamentos.map((ap) => (
                 <option key={ap.id} value={ap.id}>
-                  {ap.bloco ? `Bloco ${ap.bloco} · ` : ""}Apto {ap.numero}
+                  {rotuloUnidade({ block: ap.bloco, number: ap.numero })}
                 </option>
               ))}
             </select>
@@ -885,6 +926,14 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
                     {item.autorizadoPor && <> • Autorizado por <strong>{item.autorizadoPor}</strong></>}
                   </p>
 
+                  {["EXITED", "CANCELED"].includes(item.statusBackend) && (
+                    <div style={styles.actions}>
+                      <button style={{ ...styles.blue, gridColumn: "1 / -1" }} onClick={() => usarDadosDoVisitante(item, true)}>
+                        Nova visita com estes dados
+                      </button>
+                    </div>
+                  )}
+
                   {/* Ações conforme a situação do visitante */}
                   {["WAITING", "AUTHORIZED", "INSIDE"].includes(item.statusBackend) && (
                     <div style={styles.actions}>
@@ -923,6 +972,9 @@ style={{ ...styles.gray, background: "var(--ic-primary-soft)", color: "var(--ic-
 }
 
 const styles = {
+  reusoBox: { gridColumn: "1 / -1", display: "grid", gap: "6px", padding: "10px", borderRadius: "12px", background: "#f5f0ff", border: "1px solid #e2d4f7" },
+  reusoTitulo: { fontSize: "0.82rem", fontWeight: 700, color: "#4c1d95" },
+  reusoItem: { display: "grid", gap: "2px", textAlign: "left", padding: "9px 12px", borderRadius: "10px", border: "1px solid #ddd0f3", background: "#fff", cursor: "pointer", fontSize: "0.86rem", color: "#1f2937", minHeight: "44px", overflowWrap: "anywhere" },
   container: {
     width: "100%",
     fontFamily: "Arial",

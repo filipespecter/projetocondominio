@@ -202,6 +202,22 @@ export const createProviderAccessSchema =
           1000,
           "As observações"
         ),
+
+      // 28/12/2026: registrar serviço já iniciado ou já realizado (datas passadas).
+      situation:
+        z.enum(["SCHEDULED", "INSIDE", "EXITED"]).optional(),
+
+      exitDate:
+        optionalDate,
+
+      exitTime:
+        optionalTime,
+
+      completionNotes:
+        optionalText(
+          500,
+          "O comentário da finalização"
+        ),
     })
     .strict()
     .superRefine(
@@ -255,6 +271,22 @@ export const updateProviderAccessSchema =
         optionalText(
           1000,
           "As observações"
+        ),
+
+      // 28/12/2026: registrar serviço já iniciado ou já realizado (datas passadas).
+      situation:
+        z.enum(["SCHEDULED", "INSIDE", "EXITED"]).optional(),
+
+      exitDate:
+        optionalDate,
+
+      exitTime:
+        optionalTime,
+
+      completionNotes:
+        optionalText(
+          500,
+          "O comentário da finalização"
         ),
     })
     .strict()
@@ -373,3 +405,17 @@ export default {
   validateApartmentAccessId,
   validateProviderAccessListQuery,
 };
+
+// 28/12/2026: finalizar serviço com confirmação e comentário opcional.
+export const finishProviderAccessSchema = z
+  .object({
+    exitDate: optionalDate,
+    exitTime: optionalTime,
+    completionNotes: optionalText(500, "O comentário da finalização"),
+  })
+  .strict();
+
+export const validateFinishProviderAccess =
+  validateBody(
+    finishProviderAccessSchema
+  );

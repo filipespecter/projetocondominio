@@ -14,12 +14,19 @@ export async function documentLinks(condominiumId, data, before = {}, db = prism
   // excluído ou mudado de unidade: editar só o título não pode travar o documento.
   const mudouUnidade = (before.apartmentId ?? null) !== apartmentId;
   const mudouMorador = (before.residentId ?? null) !== residentId;
-  if (!mudouUnidade && !mudouMorador) return {apartmentId, residentId};
+  // 28/12/2026: vínculo opcional com um serviço de prestador do mesmo condomínio.
+  const providerAccessId = data.providerAccessId !== undefined ? (data.providerAccessId || null) : (before.providerAccessId ?? null);
+  if (providerAccessId && providerAccessId !== (before.providerAccessId ?? null)
+    && !await db.providerAccess.findFirst({where:{id:providerAccessId, condominiumId, deletedAt:null},select:{id:true}}))
+    throw new ApiError("Serviço de prestador indisponível neste condomínio.", 422);
+  // Só entra no resultado quando o vínculo existe ou foi informado (não altera o restante).
+  const servico = data.providerAccessId !== undefined || before.providerAccessId ? { providerAccessId } : {};
+  if (!mudouUnidade && !mudouMorador) return {apartmentId, residentId, ...servico};
   if (apartmentId && mudouUnidade && !await db.apartment.findFirst({where:{id:apartmentId, condominiumId, deletedAt:null},select:{id:true}}))
     throw new ApiError("Unidade indisponível neste condomínio.", 422);
   if (residentId && !await db.resident.findFirst({where:{id:residentId, condominiumId, deletedAt:null, ...(apartmentId ? {apartmentId} : {})},select:{id:true}}))
     throw new ApiError("Confira o morador e a unidade selecionados.", 422);
-  return {apartmentId, residentId};
+  return {apartmentId, residentId, ...servico};
 }
 
 class DocumentService {

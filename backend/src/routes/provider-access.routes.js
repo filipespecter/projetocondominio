@@ -12,6 +12,7 @@ import {
   validateProviderAccessListQuery,
   validateCreateProviderAccess,
   validateUpdateProviderAccess,
+  validateFinishProviderAccess,
 } from "../validators/providerAccessValidator.js";
 
 const providerAccessRoutes = Router();
@@ -163,6 +164,25 @@ providerAccessRoutes.patch(
   validateProviderAccessId,
   (req, res, next) =>
     ProviderAccessController.registerExit(
+      req,
+      res,
+      next
+    )
+);
+
+/**
+ * PATCH /api/v1/provider-accesses/:id/finish
+ *
+ * 28/12/2026: finaliza o serviço (pendente ou em andamento), com confirmação
+ * na tela, comentário opcional e data/hora de término (padrão: agora).
+ */
+providerAccessRoutes.patch(
+  "/:id/finish",
+  operationalRoles,
+  validateProviderAccessId,
+  validateFinishProviderAccess,
+  (req, res, next) =>
+    ProviderAccessController.finish(
       req,
       res,
       next

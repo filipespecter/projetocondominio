@@ -10,7 +10,7 @@ const file=z.string().startsWith("data:").max(12*1024*1024);
 export const createAssetSchema=z.object({
   name:z.string().trim().min(2).max(180), category:z.string().trim().min(2).max(120),
   assetTag:opt(80), manufacturer:opt(120), model:opt(120), serialNumber:opt(120), location:opt(180),
-  acquiredAt:date, warrantyUntil:date, supplierId:uuidOpt, responsibleUserId:uuidOpt,
+  acquiredAt:date, warrantyUntil:date, lastServiceAt:date, lastServiceDescription:opt(500), supplierId:uuidOpt, responsibleUserId:uuidOpt,
   status:z.enum(STATUSES).default("OPERATIONAL"), notes:opt(2000),
   attachmentFileName:opt(180), attachmentDataUrl:file.optional(),
 }).strict();

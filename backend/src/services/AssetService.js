@@ -15,7 +15,7 @@ class AssetService {
     if(data.responsibleUserId){const u=await userRepository.findById(data.responsibleUserId,condominiumId);if(!u)throw new ApiError("Responsável não encontrado neste condomínio.",404);}
   }
   async uniqueTag(condominiumId,tag,ignored=null){if(!tag)return;const e=await assetRepository.findByAssetTag(condominiumId,tag);if(e&&e.id!==ignored)throw new ApiError("Já existe ativo com este patrimônio neste condomínio.",409);}
-  normalize(data){const out={};for(const k of ["name","category","assetTag","manufacturer","model","serialNumber","location","supplierId","responsibleUserId","status","notes"])if(data[k]!==undefined)out[k]=this.text(data[k]);if(data.acquiredAt!==undefined)out.acquiredAt=this.date(data.acquiredAt,"Data de aquisição");if(data.warrantyUntil!==undefined)out.warrantyUntil=this.date(data.warrantyUntil,"Garantia");return out;}
+  normalize(data){const out={};for(const k of ["name","category","assetTag","manufacturer","model","serialNumber","location","supplierId","responsibleUserId","status","notes","lastServiceDescription"])if(data[k]!==undefined)out[k]=this.text(data[k]);if(data.acquiredAt!==undefined)out.acquiredAt=this.date(data.acquiredAt,"Data de aquisição");if(data.warrantyUntil!==undefined)out.warrantyUntil=this.date(data.warrantyUntil,"Garantia");if(data.lastServiceAt!==undefined)out.lastServiceAt=this.date(data.lastServiceAt,"Data do último serviço");return out;}
   async findAll(condominiumId,filters={}){return assetRepository.findByCondominium(condominiumId,filters);}
   async findById(id,condominiumId){const a=await assetRepository.findById(id,condominiumId);if(!a)throw new ApiError("Ativo/equipamento não encontrado.",404);return a;}
   async create(condominiumId,data,user,requestContext=null){

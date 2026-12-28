@@ -55,8 +55,9 @@ function Prestadores() {
   function abrirNovoCadastro(){setEditId(null);setNovoPrestador({...estadoInicialPrestador,tipoServico:abaAtiva==="condominio"?"Condomínio":"Apartamento"});setMostrarModal(true);}
   function editarPrestador(item){setEditId(item.id);setNovoPrestador({...estadoInicialPrestador,...item});setMostrarModal(true);}
   function fecharModal(){setMostrarModal(false);setEditId(null);setNovoPrestador(estadoInicialPrestador);}
-  async function salvarPrestador(){if(!validarPrestador())return; try{let providerId=novoPrestador.serviceProviderId; const providerPayload={name:novoPrestador.nome.trim(),companyName:novoPrestador.empresa?.trim()||null,document:novoPrestador.cpf?.trim()||null,phone:novoPrestador.telefone?.trim()||null,email:null,serviceType:novoPrestador.servico.trim(),notes:novoPrestador.observacao?.trim()||null,status:"ACTIVE"}; if(providerId){await serviceProviderApi.update(providerId,providerPayload);}else{const p=await serviceProviderApi.create(providerPayload);providerId=p.id;} const accessPayload={serviceProviderId:providerId,apartmentId:abaAtiva==="particular"?novoPrestador.apartamentoId:null,serviceDescription:novoPrestador.areaRelacionada?`${novoPrestador.servico} • ${novoPrestador.areaRelacionada}`:novoPrestador.servico,scheduledDate:novoPrestador.dataEntrada,scheduledStartTime:novoPrestador.horaEntrada,scheduledEndTime:novoPrestador.horaSaida||null,notes:novoPrestador.observacao?.trim()||null}; if(editId)await providerAccessApi.update(editId,accessPayload); else await providerAccessApi.create(accessPayload); await carregar();fecharModal();}catch(e){const det=Array.isArray(e?.details)?e.details.map(d=>d?.message).filter(Boolean).join(" "):"";notify(det||e?.message||"Não foi possível salvar o prestador.", "error");}}
-  async function alterarStatusPrestador(id,status){try{if(status==="Em execução")await providerAccessApi.entry(id); else if(status==="Finalizado")await providerAccessApi.exit(id); else if(status==="Cancelado")await providerAccessApi.cancel(id); await carregar();}catch(e){notify(e?.message??"Não foi possível alterar a situação.", "error");}}
+  // 28/12/2026: a Situação do formulário passa a valer (antes era ignorada e tudo virava agendamento futuro).
+  async function salvarPrestador(){if(!validarPrestador())return; const mesmoDiaSaida=!novoPrestador.dataSaida||novoPrestador.dataSaida===novoPrestador.dataEntrada; const situacao={"Em execução":"INSIDE","Finalizado":"EXITED"}[novoPrestador.status]??"SCHEDULED"; const situacaoPayload=situacao==="EXITED"?{situation:"EXITED",exitDate:novoPrestador.dataSaida||novoPrestador.dataEntrada,exitTime:novoPrestador.horaSaida,completionNotes:novoPrestador.comentarioFinalizacao?.trim()||null}:situacao==="INSIDE"?{situation:"INSIDE"}:{}; if(situacao==="EXITED"&&!novoPrestador.horaSaida){notify("Para registrar o serviço como finalizado, informe a hora de saída.", "error");return;} if(situacao==="EXITED"&&!await confirmDialog("Deseja registrar este serviço como finalizado?",{title:"Finalizar serviço",confirmText:"Finalizar"}))return; try{let providerId=novoPrestador.serviceProviderId; const providerPayload={name:novoPrestador.nome.trim(),companyName:novoPrestador.empresa?.trim()||null,document:novoPrestador.cpf?.trim()||null,phone:novoPrestador.telefone?.trim()||null,email:null,serviceType:novoPrestador.servico.trim(),notes:novoPrestador.observacao?.trim()||null,status:"ACTIVE"}; if(providerId){await serviceProviderApi.update(providerId,providerPayload);}else{const p=await serviceProviderApi.create(providerPayload);providerId=p.id;} const accessPayload={serviceProviderId:providerId,apartmentId:abaAtiva==="particular"?novoPrestador.apartamentoId:null,serviceDescription:novoPrestador.areaRelacionada?`${novoPrestador.servico} • ${novoPrestador.areaRelacionada}`:novoPrestador.servico,scheduledDate:novoPrestador.dataEntrada,scheduledStartTime:novoPrestador.horaEntrada,scheduledEndTime:mesmoDiaSaida&&novoPrestador.horaSaida>novoPrestador.horaEntrada?novoPrestador.horaSaida:null,notes:novoPrestador.observacao?.trim()||null,...situacaoPayload}; if(editId)await providerAccessApi.update(editId,accessPayload); else await providerAccessApi.create(accessPayload); if(editId&&novoPrestador.status==="Cancelado")await providerAccessApi.cancel(editId); await carregar();fecharModal();}catch(e){const det=Array.isArray(e?.details)?e.details.map(d=>d?.message).filter(Boolean).join(" "):"";notify(det||e?.message||"Não foi possível salvar o prestador.", "error");}}
+  async function alterarStatusPrestador(id,status){try{if(status==="Em execução")await providerAccessApi.entry(id); else if(status==="Finalizado"){if(!await confirmDialog("Você está marcando este serviço como finalizado. Deseja continuar?",{title:"Finalizar serviço",confirmText:"Finalizar"}))return; const comentario=await promptDialog("Comentário da finalização (opcional). Deixe em branco para finalizar sem comentário.",{title:"Comentário (opcional)",placeholder:"Ex.: serviço concluído sem pendências"}); if(comentario===null||comentario===undefined)return; await providerAccessApi.finish(id,{completionNotes:String(comentario).trim()||null});} else if(status==="Cancelado")await providerAccessApi.cancel(id); await carregar();}catch(e){notify(e?.message??"Não foi possível alterar a situação.", "error");}}
   async function excluirPrestador(id){if(!await confirmDialog("Deseja excluir este cadastro?"))return; try{await providerAccessApi.remove(id); await carregar();}catch(e){notify(e?.message??"Só acessos finalizados/cancelados podem ser excluídos.", "error");}}
   function calcularConsumoManual(a,b){if(a===""||b==="")return ""; const x=Number(a),y=Number(b); if(!Number.isFinite(x)||!Number.isFinite(y)||y<x)return ""; return String(y-x);}
   function atualizarOperacional(campo,valor){setNovoOperacional(prev=>{const next={...prev,[campo]:valor}; const c=calcularConsumoManual(campo==="leituraAnterior"?valor:next.leituraAnterior,campo==="leituraAtual"?valor:next.leituraAtual); next.consumo=c; return next;});}
@@ -86,9 +87,9 @@ function Prestadores() {
   return (
     <div className="ic-pkg-reference ic-gestao-visual">
       <header className="ic-pkg-hero"><div className="ic-pkg-heading"><span className="ic-pkg-icon"><FiTool/></span><div><h1>Prestadores e Operações</h1><p>Acompanhe os serviços e registros operacionais do condomínio.</p></div></div><div className="ic-pkg-actions">{["condominio","particular"].includes(abaAtiva)&&<button type="button" onClick={abrirNovoCadastro}><FiPlus/> Novo cadastro</button>}</div></header>
-      <div className="ic-gestao-metrics"><div><span className="ic-pkg-icon"><FiTool/></span><div><strong>{prestadores.length}</strong><span>Serviços do condomínio</span></div></div><div><span className="ic-pkg-icon"><FiUsers/></span><div><strong>{particulares.length}</strong><span>Serviços particulares</span></div></div><div><span className="ic-pkg-icon"><FiDroplet/></span><div><strong>{operacional.length}</strong><span>Operações</span></div></div></div>
+      <div className="ic-gestao-metrics"><div><span className="ic-pkg-icon"><FiTool/></span><div><strong>{prestadores.length}</strong><span>Manutenção do condomínio</span></div></div><div><span className="ic-pkg-icon"><FiUsers/></span><div><strong>{particulares.length}</strong><span>Serviços particulares</span></div></div><div><span className="ic-pkg-icon"><FiDroplet/></span><div><strong>{operacional.length}</strong><span>Operações</span></div></div></div>
       <div className="ic-gestao-tabs" aria-label="Categorias de prestadores">
-        {[["condominio","Serviços do condomínio",FiHome],["particular","Serviços particulares",FiUsers],["solicitacoes","Solicitações de moradores",FiCalendar],["operacional","Operacional / COMPESA",FiDroplet]].map(([id,label,Icon])=><button key={id} type="button" className={abaAtiva===id?"ic-pkg-primary":"ic-pkg-outline"} aria-pressed={abaAtiva===id} onClick={()=>{setAbaAtiva(id);setBusca("");}}><Icon/> {label}</button>)}
+        {[["condominio","Manutenção do condomínio",FiHome],["particular","Serviços particulares",FiUsers],["solicitacoes","Solicitações de moradores",FiCalendar],["operacional","Operacional / COMPESA",FiDroplet]].map(([id,label,Icon])=><button key={id} type="button" className={abaAtiva===id?"ic-pkg-primary":"ic-pkg-outline"} aria-pressed={abaAtiva===id} onClick={()=>{setAbaAtiva(id);setBusca("");}}><Icon/> {label}</button>)}
       </div>
       {["condominio","particular"].includes(abaAtiva)&&<div className="ic-gestao-searchbar">
         <label className="ic-pkg-search"><FiSearch/><input aria-label="Buscar" placeholder="Buscar por nome, empresa ou serviço..." value={busca} onChange={e=>setBusca(e.target.value)}/></label>
@@ -381,17 +382,18 @@ function Prestadores() {
       ) : (
         <section className="ic-gestao-list">
           <h2 className="ic-pkg-section-title"><FiCalendar/> Cadastros operacionais</h2>
-          <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Prestador / empresa</th><th>Serviço</th><th>Local</th><th>Situação</th><th>Ações</th></tr></thead>
+          <div className="ic-pkg-table-wrap"><table className="ic-pkg-table"><thead><tr><th>Prestador / empresa</th><th>Serviço</th><th>Data</th><th>Local</th><th>Situação</th><th>Ações</th></tr></thead>
           <tbody>{listaFiltrada.map(p=><tr key={p.id}>
             <td data-label="Prestador / empresa"><span className="ic-pkg-description"><span className="ic-gestao-avatar"><FiTool/></span><strong>{p.nome}</strong></span>{p.empresa&&<small>{p.empresa}</small>}</td>
             <td data-label="Serviço">{p.servico}</td>
-            <td data-label="Local"><span className="ic-pkg-description"><FiMapPin/> {p.unidade||(p.apartamento?`Apto ${p.apartamento}`:p.areaRelacionada||p.tipoServico||"—")}</span></td>
-            <td data-label="Situação"><span className="ic-pkg-tag" data-tone={p.status==="Finalizado"?"green":p.status==="Cancelado"?"red":undefined}>{p.status==="Finalizado"?<FiCheck/>:<FiClock/>} {p.status==="Em execução"?"Em andamento":p.status||"Sem status"}</span></td>
-            <td data-label="Ações"><div className="ic-pkg-row-actions"><button type="button" className="ic-pkg-outline" onClick={()=>editarPrestador(p)}><FiEdit2/> Editar</button>
+            <td data-label="Data" className="ic-prest-nowrap">{formatarData(p.dataEntrada)}{p.horaEntrada&&<small>{p.horaEntrada}{p.dataSaida?` · saída ${formatarData(p.dataSaida)!==formatarData(p.dataEntrada)?formatarData(p.dataSaida)+" ":""}${p.horaSaida}`:""}</small>}</td>
+            <td data-label="Local"><span className="ic-pkg-description ic-prest-local"><FiMapPin/> {p.unidade||(p.apartamento?`Apto ${p.apartamento}`:p.areaRelacionada||p.tipoServico||"—")}</span></td>
+            <td data-label="Situação"><span className="ic-pkg-tag ic-prest-nowrap" data-tone={p.status==="Finalizado"?"green":p.status==="Cancelado"?"red":undefined}>{p.status==="Finalizado"?<FiCheck/>:<FiClock/>} {p.status==="Em execução"?"Em andamento":p.status||"Sem status"}</span></td>
+            <td data-label="Ações" className="ic-prest-acoes"><div className="ic-pkg-row-actions"><button type="button" className="ic-pkg-outline" onClick={()=>editarPrestador(p)}><FiEdit2/> Editar</button>
             <details className="ic-pkg-action-menu"><summary aria-label="Mais ações"><FiMoreHorizontal/></summary><div>
               <small>Entrada: {formatarData(p.dataEntrada)} {p.horaEntrada} · Saída: {formatarData(p.dataSaida)} {p.horaSaida}{p.observacao&&` · ${p.observacao}`}</small>
-              {p.status!=="Em execução"&&<button type="button" onClick={()=>alterarStatusPrestador(p.id,"Em execução")}>Iniciar</button>}
-              {p.status!=="Finalizado"&&<button type="button" onClick={()=>alterarStatusPrestador(p.id,"Finalizado")}>Finalizar</button>}
+              {p.status==="Pendente"&&<button type="button" onClick={()=>alterarStatusPrestador(p.id,"Em execução")}>Iniciar</button>}
+              {(p.status==="Pendente"||p.status==="Em execução")&&<button type="button" onClick={()=>alterarStatusPrestador(p.id,"Finalizado")}>Finalizar</button>}
               <button type="button" onClick={()=>excluirPrestador(p.id)}>Excluir</button>
             </div></details></div></td>
           </tr>)}</tbody></table>{!listaFiltrada.length&&<p className="ic-pkg-empty">Nenhum cadastro encontrado.</p>}</div>
@@ -591,12 +593,12 @@ function Prestadores() {
                     }
                     style={styles.input}
                   >
-                    <option>Pendente</option>
-                    <option>Aguardando liberação</option>
-                    <option>Em execução</option>
-                    <option>Finalizado</option>
-                    <option>Cancelado</option>
+                    <option value="Pendente">Pendente (agendado)</option>
+                    <option value="Em execução">Em andamento</option>
+                    <option value="Finalizado">Finalizado (serviço já realizado)</option>
+                    {editId&&<option value="Cancelado">Cancelado</option>}
                   </select>
+                  <small style={{color:"#6b5a80",fontSize:"0.78rem"}}>Pendente exige data futura. Para serviço já feito, escolha Finalizado e informe a saída.</small>
                 </div>
               </div>
             </div>
@@ -757,6 +759,19 @@ function Prestadores() {
                     style={styles.input}
                   />
                 </div>
+
+                {novoPrestador.status==="Finalizado"&&(
+                  <div style={styles.formRowFull}>
+                    <label style={styles.label}>Comentário da finalização (opcional)</label>
+                    <input
+                      maxLength={500}
+                      placeholder="Ex.: troca da grelha concluída"
+                      value={novoPrestador.comentarioFinalizacao??""}
+                      onChange={(e)=>setNovoPrestador({...novoPrestador,comentarioFinalizacao:e.target.value})}
+                      style={styles.input}
+                    />
+                  </div>
+                )}
 
                 <div style={styles.formRowFull}>
                   <label style={styles.label}>Observações</label>

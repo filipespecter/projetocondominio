@@ -1034,6 +1034,8 @@ model Notification {
 model CondominiumDocument {
   apartmentId String? @db.Uuid
   residentId String? @db.Uuid
+  // 28/12/2026: documento vinculado a um serviço de prestador (opcional).
+  providerAccessId String? @db.Uuid
   id            String @id @default(uuid()) @db.Uuid
   condominiumId String @db.Uuid
   uploadedByUserId String @db.Uuid
@@ -1058,6 +1060,7 @@ model CondominiumDocument {
 
   @@index([condominiumId, visibility, createdAt])
   @@index([condominiumId, category])
+  @@index([providerAccessId])
   @@index([uploadedByUserId])
   @@index([deletedAt])
 }
@@ -1078,6 +1081,9 @@ model Asset {
   location     String?
   acquiredAt   DateTime? @db.Date
   warrantyUntil DateTime? @db.Date
+  // 28/12/2026: último serviço realizado no equipamento (opcional).
+  lastServiceAt DateTime? @db.Date
+  lastServiceDescription String?
   status       AssetStatus @default(OPERATIONAL)
   notes        String?
 

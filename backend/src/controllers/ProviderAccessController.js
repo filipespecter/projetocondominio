@@ -104,7 +104,7 @@ class ProviderAccessController {
         .json({
           success: true,
           message:
-            "Acesso de prestador agendado com sucesso.",
+            data?.status === "EXITED" ? "Serviço registrado como realizado." : data?.status === "INSIDE" ? "Serviço registrado como em andamento." : "Acesso de prestador agendado com sucesso.",
           data,
         });
     } catch (error) {
@@ -127,7 +127,7 @@ class ProviderAccessController {
       return res.json({
         success: true,
         message:
-          "Agendamento do prestador atualizado com sucesso.",
+          data?.status === "EXITED" ? "Serviço atualizado e finalizado." : "Agendamento do prestador atualizado com sucesso.",
         data,
       });
     } catch (error) {
@@ -182,6 +182,21 @@ class ProviderAccessController {
           "Saída do prestador registrada com sucesso.",
         data,
       });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async finish(req, res, next) {
+    try {
+      const data = await ProviderAccessService.finish(
+        req.params.id,
+        req.user.condominiumId,
+        req.body ?? {},
+        req.user,
+        requestContext(req)
+      );
+      return res.json({ success: true, message: "Serviço finalizado.", data });
     } catch (error) {
       return next(error);
     }
