@@ -85,6 +85,12 @@ export async function podeEditar(user, occurrence, db = prisma, agora = new Date
   return new Date(occurrence.createdAt).getTime() >= new Date(d.dutyStartedAt).getTime();
 }
 
+/** 28/12/2026: início do plantão aberto do porteiro (ou null), sem efeitos colaterais. */
+export async function plantaoAberto(user, db = prisma, agora = new Date()) {
+  const d = await doormanDo(user, db);
+  return d && aberto(d, agora) ? new Date(d.dutyStartedAt) : null;
+}
+
 /** Encerrar plantão: exige a passagem de plantão registrada no Livro de Ocorrências. */
 export async function encerrar(user, requestContext = null, db = prisma, agora = new Date()) {
   const d = await doormanDo(user, db);
@@ -115,4 +121,4 @@ export async function encerrar(user, requestContext = null, db = prisma, agora =
   return atualizado;
 }
 
-export default { iniciarSeNecessario, situacao, podeEditar, encerrar, DURACAO_PLANTAO_MS, CATEGORIA_PASSAGEM };
+export default { iniciarSeNecessario, situacao, podeEditar, plantaoAberto, encerrar, DURACAO_PLANTAO_MS, CATEGORIA_PASSAGEM };

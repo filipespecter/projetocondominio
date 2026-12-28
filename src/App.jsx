@@ -52,6 +52,7 @@ import EncomendasPorteiro from "./pages/porteiro/EncomendasPorteiro";
 import VisitantesPorteiro from "./pages/porteiro/VisitantesPorteiro";
 import MoradoresPorteiro from "./pages/porteiro/MoradoresPorteiro";
 import OcorrenciasPorteiro from "./pages/porteiro/OcorrenciasPorteiro";
+import OperacionalPorteiro from "./pages/porteiro/OperacionalPorteiro";
 
 import PlatformDashboard from "./pages/platform/PlatformDashboard";
 import PlatformCondominiums from "./pages/platform/PlatformCondominiums";
@@ -318,6 +319,7 @@ function App() {
           <Route path="moradores" element={<MoradoresPorteiro />} />
           <Route path="suporte" element={<Suporte />} />
           <Route path="ocorrencias" element={<OcorrenciasPorteiro />} />
+          <Route path="operacional" element={<OperacionalPorteiro />} />
           <Route path="documentos" element={<DocumentosCondominio />} />
           <Route path="assembleias" element={<Assembleias />} />
         </Route>

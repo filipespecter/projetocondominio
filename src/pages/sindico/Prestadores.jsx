@@ -1,6 +1,7 @@
 import { FiTool, FiPlus, FiUsers, FiDroplet, FiHome, FiCalendar, FiSearch, FiMapPin, FiCheck, FiClock, FiEdit2, FiMoreHorizontal } from "react-icons/fi";
 import "./GestaoVisual.css";
 import { confirmDialog, promptDialog, notify } from "../../components/GlobalDialogs.jsx";
+import RegistrosOperacionais from "../../components/RegistrosOperacionais.jsx";
 import { useEffect, useState } from "react";
 import serviceProviderApi from "../../Services/serviceProviderApi.js";
 import providerAccessApi from "../../Services/providerAccessApi.js";
@@ -17,7 +18,6 @@ function dataLocalISO(valor){const d=new Date(valor);return `${d.getFullYear()}-
 
 function Prestadores() {
   const estadoInicialPrestador={nome:"",empresa:"",telefone:"",cpf:"",servico:"",tipoServico:"Condomínio",areaRelacionada:"",apartamento:"",responsavel:"",dataEntrada:"",horaEntrada:"",dataSaida:"",horaSaida:"",observacao:"",status:"Pendente",moradorId:null,apartamentoId:null,tipoMoradorResponsavel:"",moradorPrincipalResponsavel:false,serviceProviderId:null};
-  const estadoInicialOperacional={data:"",horario:"",porteiro:"",leituraAnterior:"",leituraAtual:"",consumo:"",poco:"Desligado",observacao:""};
   const [abaAtiva,setAbaAtiva]=useState("condominio");
   const [prestadores,setPrestadores]=useState([]);
   const [particulares,setParticulares]=useState([]);
@@ -29,7 +29,6 @@ function Prestadores() {
   const [busca,setBusca]=useState("");
   const [editId,setEditId]=useState(null);
   const [novoPrestador,setNovoPrestador]=useState(estadoInicialPrestador);
-  const [novoOperacional,setNovoOperacional]=useState(estadoInicialOperacional);
   const [solicitacoes,setSolicitacoes]=useState([]);
   const [processandoSolicitacao,setProcessandoSolicitacao]=useState(null);
 
@@ -59,10 +58,6 @@ function Prestadores() {
   async function salvarPrestador(){if(!validarPrestador())return; const mesmoDiaSaida=!novoPrestador.dataSaida||novoPrestador.dataSaida===novoPrestador.dataEntrada; const situacao={"Em execução":"INSIDE","Finalizado":"EXITED"}[novoPrestador.status]??"SCHEDULED"; const situacaoPayload=situacao==="EXITED"?{situation:"EXITED",exitDate:novoPrestador.dataSaida||novoPrestador.dataEntrada,exitTime:novoPrestador.horaSaida,completionNotes:novoPrestador.comentarioFinalizacao?.trim()||null}:situacao==="INSIDE"?{situation:"INSIDE"}:{}; if(situacao==="EXITED"&&!novoPrestador.horaSaida){notify("Para registrar o serviço como finalizado, informe a hora de saída.", "error");return;} if(situacao==="EXITED"&&!await confirmDialog("Deseja registrar este serviço como finalizado?",{title:"Finalizar serviço",confirmText:"Finalizar"}))return; try{let providerId=novoPrestador.serviceProviderId; const providerPayload={name:novoPrestador.nome.trim(),companyName:novoPrestador.empresa?.trim()||null,document:novoPrestador.cpf?.trim()||null,phone:novoPrestador.telefone?.trim()||null,email:null,serviceType:novoPrestador.servico.trim(),notes:novoPrestador.observacao?.trim()||null,status:"ACTIVE"}; if(providerId){await serviceProviderApi.update(providerId,providerPayload);}else{const p=await serviceProviderApi.create(providerPayload);providerId=p.id;} const accessPayload={serviceProviderId:providerId,apartmentId:abaAtiva==="particular"?novoPrestador.apartamentoId:null,serviceDescription:novoPrestador.areaRelacionada?`${novoPrestador.servico} • ${novoPrestador.areaRelacionada}`:novoPrestador.servico,scheduledDate:novoPrestador.dataEntrada,scheduledStartTime:novoPrestador.horaEntrada,scheduledEndTime:mesmoDiaSaida&&novoPrestador.horaSaida>novoPrestador.horaEntrada?novoPrestador.horaSaida:null,notes:novoPrestador.observacao?.trim()||null,...situacaoPayload}; if(editId)await providerAccessApi.update(editId,accessPayload); else await providerAccessApi.create(accessPayload); if(editId&&novoPrestador.status==="Cancelado")await providerAccessApi.cancel(editId); await carregar();fecharModal();}catch(e){const det=Array.isArray(e?.details)?e.details.map(d=>d?.message).filter(Boolean).join(" "):"";notify(det||e?.message||"Não foi possível salvar o prestador.", "error");}}
   async function alterarStatusPrestador(id,status){try{if(status==="Em execução")await providerAccessApi.entry(id); else if(status==="Finalizado"){if(!await confirmDialog("Você está marcando este serviço como finalizado. Deseja continuar?",{title:"Finalizar serviço",confirmText:"Finalizar"}))return; const comentario=await promptDialog("Comentário da finalização (opcional). Deixe em branco para finalizar sem comentário.",{title:"Comentário (opcional)",placeholder:"Ex.: serviço concluído sem pendências"}); if(comentario===null||comentario===undefined)return; await providerAccessApi.finish(id,{completionNotes:String(comentario).trim()||null});} else if(status==="Cancelado")await providerAccessApi.cancel(id); await carregar();}catch(e){notify(e?.message??"Não foi possível alterar a situação.", "error");}}
   async function excluirPrestador(id){if(!await confirmDialog("Deseja excluir este cadastro?"))return; try{await providerAccessApi.remove(id); await carregar();}catch(e){notify(e?.message??"Só acessos finalizados/cancelados podem ser excluídos.", "error");}}
-  function calcularConsumoManual(a,b){if(a===""||b==="")return ""; const x=Number(a),y=Number(b); if(!Number.isFinite(x)||!Number.isFinite(y)||y<x)return ""; return String(y-x);}
-  function atualizarOperacional(campo,valor){setNovoOperacional(prev=>{const next={...prev,[campo]:valor}; const c=calcularConsumoManual(campo==="leituraAnterior"?valor:next.leituraAnterior,campo==="leituraAtual"?valor:next.leituraAtual); next.consumo=c; return next;});}
-  async function salvarOperacional(){if(!novoOperacional.data||!novoOperacional.horario||!novoOperacional.porteiro){notify("Preencha data, horário e porteiro responsável.", "error");return;} try{await operationalRecordApi.create({recordDate:novoOperacional.data,recordTime:novoOperacional.horario,responsibleName:novoOperacional.porteiro,previousReading:novoOperacional.leituraAnterior===""?null:Number(novoOperacional.leituraAnterior),currentReading:novoOperacional.leituraAtual===""?null:Number(novoOperacional.leituraAtual),consumption:novoOperacional.consumo===""?null:Number(novoOperacional.consumo),wellStatus:novoOperacional.poco,notes:novoOperacional.observacao||null});setNovoOperacional(estadoInicialOperacional);await carregar();}catch(e){notify(e?.message??"Não foi possível salvar o registro operacional.", "error");}}
-  async function excluirOperacional(id){if(!await confirmDialog("Deseja excluir este registro operacional?"))return; try{await operationalRecordApi.remove(id);await carregar();}catch(e){notify(e?.message??"Não foi possível excluir o registro.", "error");}}
   async function aprovarSolicitacao(item){
     setProcessandoSolicitacao(item.id);
     try{
@@ -82,7 +77,6 @@ function Prestadores() {
   }
   function statusSolicitacao(status){return {PENDING:"Em análise",APPROVED:"Aprovada",REJECTED:"Não aprovada",CANCELED:"Cancelada"}[status]??status;}
   function formatarData(data){if(!data)return"-";const p=data.split("-");return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:data;}
-  const ultimoRegistroOperacional=operacional[0];
 
   return (
     <div className="ic-pkg-reference ic-gestao-visual">
@@ -125,260 +119,9 @@ function Prestadores() {
           )}
         </section>
       ) : abaAtiva === "operacional" ? (
-        <section style={styles.operationalPanel}>
-          <div style={styles.operationalHeader}>
-            <div>
-              <span style={styles.operationalBadge}>
-                💧 Controle técnico
-              </span>
-
-              <h2 style={styles.operationalTitle}>
-                COMPESA / Poço
-              </h2>
-            </div>
-
-            <div style={styles.operationalResume}>
-              <div style={styles.yellowMetric}>
-                <span>Registros: </span>
-                <strong>{operacional.length}</strong>
-              </div>
-
-              <div style={styles.yellowMetric}>
-                <span>Último consumo: </span>
-                <strong>
-                  {ultimoRegistroOperacional?.consumo || "0"} m³
-                </strong>
-              </div>
-
-              <div style={styles.yellowMetric}>
-                <span>Poço: </span>
-                <strong>
-                  {ultimoRegistroOperacional?.poco || "Sem registro"}
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          <div style={styles.operationalFormCard}>
-            <div style={styles.operationalSectionTitle}>
-              <span>01</span>
-              Dados do registro
-            </div>
-
-            <div style={styles.operationalGrid}>
-              <div style={styles.formRow}>
-                <label style={styles.label}>Data</label>
-
-                <input
-                  type="date"
-                  value={novoOperacional.data}
-                  onChange={(e) =>
-                    atualizarOperacional("data", e.target.value)
-                  }
-                  style={styles.input}
-                />
-              </div>
-
-              <div style={styles.formRow}>
-                <label style={styles.label}>Horário</label>
-
-                <input
-                  type="time"
-                  value={novoOperacional.horario}
-                  onChange={(e) =>
-                    atualizarOperacional("horario", e.target.value)
-                  }
-                  style={styles.input}
-                />
-              </div>
-
-              <div style={styles.formRow}>
-                <label style={styles.label}>Porteiro responsável</label>
-
-                <input
-                  placeholder="Nome do porteiro"
-                  value={novoOperacional.porteiro}
-                  onChange={(e) =>
-                    atualizarOperacional("porteiro", e.target.value)
-                  }
-                  style={styles.input}
-                />
-              </div>
-
-              <div style={styles.formRow}>
-                <label style={styles.label}>Poço</label>
-
-                <select
-                  value={novoOperacional.poco}
-                  onChange={(e) =>
-                    atualizarOperacional("poco", e.target.value)
-                  }
-                  style={styles.input}
-                >
-                  <option>Ligado</option>
-                  <option>Desligado</option>
-                </select>
-              </div>
-            </div>
-
-            <div style={styles.operationalSectionTitle}>
-              <span>02</span>
-              Leitura e consumo
-            </div>
-
-            <div style={styles.readingGrid}>
-              <div style={styles.readingBox}>
-                <label style={styles.yellowLabel}>
-                  Leitura anterior
-                </label>
-
-                <input
-                  type="number"
-                  placeholder="Ex: 1200"
-                  value={novoOperacional.leituraAnterior}
-                  onChange={(e) =>
-                    atualizarOperacional("leituraAnterior", e.target.value)
-                  }
-                  style={styles.yellowInput}
-                />
-              </div>
-
-              <div style={styles.readingBox}>
-                <label style={styles.yellowLabel}>
-                  Leitura atual
-                </label>
-
-                <input
-                  type="number"
-                  placeholder="Ex: 1230"
-                  value={novoOperacional.leituraAtual}
-                  onChange={(e) =>
-                    atualizarOperacional("leituraAtual", e.target.value)
-                  }
-                  style={styles.yellowInput}
-                />
-              </div>
-
-              <div style={styles.consumptionBox}>
-                <span>Consumo calculado</span>
-
-                <strong>
-                  {novoOperacional.consumo || "0"} m³
-                </strong>
-              </div>
-            </div>
-
-            <div style={styles.formRowFull}>
-              <label style={styles.label}>Observações</label>
-
-              <textarea
-                placeholder="Observações operacionais"
-                value={novoOperacional.observacao}
-                onChange={(e) =>
-                  atualizarOperacional("observacao", e.target.value)
-                }
-                style={styles.textarea}
-              />
-            </div>
-
-            <button
-              style={styles.saveOperationalButton}
-              onClick={salvarOperacional}
-            >
-              Salvar controle operacional
-            </button>
-          </div>
-
-          <div style={styles.operationalHistory}>
-            <div style={styles.panelHeader}>
-              <div>
-                <span style={styles.panelLabel}>
-                  Histórico operacional
-                </span>
-
-                <h2 style={styles.panelTitle}>
-                  Registros COMPESA / Poço
-                </h2>
-              </div>
-
-              <span style={styles.resultBadgeYellow}>
-                {operacional.length} registro(s)
-              </span>
-            </div>
-
-            {operacional.length === 0 ? (
-              <div style={styles.emptyYellow}>
-                <div style={styles.emptyIcon}>💧</div>
-
-                <h3 style={styles.emptyTitle}>
-                  Nenhum registro operacional
-                </h3>
-
-                <p style={styles.emptyText}>
-                  Registre leituras para acompanhar consumo, poço e controle técnico.
-                </p>
-              </div>
-            ) : (
-              <div style={styles.operationalList}>
-                {operacional.map((o) => (
-                  <article key={o.id} style={styles.operationalCard}>
-                    <div style={styles.operationalIcon}>
-                      💧
-                    </div>
-
-                    <div style={styles.operationalInfo}>
-                      <div style={styles.operationalCardTop}>
-                        <div>
-                          <h3 style={styles.operationalCardTitle}>
-                            {formatarData(o.data)} às {o.horario || "-"}
-                          </h3>
-
-                          <p style={styles.operationalText}>
-                            Porteiro: <strong>{o.porteiro || "-"}</strong>
-                          </p>
-                        </div>
-
-                        <span style={styles.pocoBadge}>
-                          {o.poco}
-                        </span>
-                      </div>
-
-                      <div style={styles.meterGrid}>
-                        <div style={styles.meterItem}>
-                          <span>Anterior: </span>
-                          <strong>{o.leituraAnterior || "-"}</strong>
-                        </div>
-
-                        <div style={styles.meterItem}>
-                          <span>Atual: </span>
-                          <strong>{o.leituraAtual || "-"}</strong>
-                        </div>
-
-                        <div style={styles.meterItemYellow}>
-                          <span>Consumo: </span>
-                          <strong>{o.consumo || "0"} m³</strong>
-                        </div>
-                      </div>
-
-                      {o.observacao && (
-                        <p style={styles.observation}>
-                          {o.observacao}
-                        </p>
-                      )}
-
-                      <button
-                        style={styles.deleteOperationalButton}
-                        onClick={() => excluirOperacional(o.id)}
-                      >
-                        Excluir registro
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+        // 28/12/2026: quem preenche é a portaria (menu Operacional / COMPESA do porteiro).
+        // Aqui o síndico acompanha, corrige e exclui.
+        <RegistrosOperacionais modo="sindico" />
       ) : (
         <section className="ic-gestao-list">
           <h2 className="ic-pkg-section-title"><FiCalendar/> Cadastros operacionais</h2>

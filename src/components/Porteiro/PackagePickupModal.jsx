@@ -216,7 +216,7 @@ function PackagePickupModal({
           updated?.withdrawnBy
             ? ` por ${updated.withdrawnBy}`
             : ""
-        }.`, "success");
+        }. Os moradores da unidade recebem o aviso de retirada por WhatsApp/e-mail.`, "success");
 
       await onCompleted?.(
         updated
