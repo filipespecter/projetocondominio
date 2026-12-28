@@ -1,3 +1,4 @@
+import { unitAddress } from "../utils/unitAddress.js";
 import { iniciarSeNecessario as iniciarPlantaoSeNecessario } from "./DoormanDutyService.js";
 import { requestRecovery, confirmRecovery } from "./PasswordRecoveryService.js";
 import crypto from "node:crypto";
@@ -100,6 +101,7 @@ class AuthService {
     }
 
     return {
+      residentId: arguments[0]?.residentId ?? null,
       portalType: String(portalType ?? "").trim().toLowerCase() || null,
 
       username:
@@ -299,6 +301,7 @@ class AuthService {
       portalType,
       username,
       password,
+      residentId,
     } = this.validateLoginData(
       credentials
     );
@@ -328,6 +331,24 @@ class AuthService {
     this.validateUserAccess(user);
     if (user.condominiumId) this.validateCondominiumAccess(user.condominium);
 
+    // 28/12/2026: morador com várias unidades escolhe a unidade antes de a sessão ser criada.
+    let activeResidentId = null;
+    if (user.role === "RESIDENT") {
+      const vinculos = await prisma.resident.findMany({
+        where: { userId: user.id, condominiumId: user.condominiumId, deletedAt: null, apartment: { deletedAt: null } },
+        include: { apartment: { select: { id: true, block: true, number: true } } },
+        orderBy: { createdAt: "asc" },
+      });
+      if (vinculos.length > 1 && !residentId) {
+        return {
+          unitSelectionRequired: true,
+          units: vinculos.map((v) => ({ residentId: v.id, apartmentId: v.apartmentId, label: unitAddress(v.apartment) })),
+        };
+      }
+      if (residentId && !vinculos.some((v) => v.id === residentId)) throw new ApiError("Usuário ou senha inválidos.", 401);
+      activeResidentId = residentId ?? vinculos[0]?.id ?? null;
+    }
+
     await userRepository
       .registerSuccessfulLogin(user.id);
 
@@ -340,8 +361,11 @@ class AuthService {
     const tokens =
       await this.generateTokens(
         authenticatedUser,
-        requestContext
+        { ...(requestContext ?? {}), activeResidentId }
       );
+    if (activeResidentId) {
+      authenticatedUser.resident = authenticatedUser.residents?.find((r) => r.id === activeResidentId) ?? authenticatedUser.resident;
+    }
 
     await AuditLogService.logLogin({
       user: authenticatedUser,

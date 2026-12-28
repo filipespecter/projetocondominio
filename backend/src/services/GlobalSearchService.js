@@ -1,3 +1,4 @@
+import { filtroVinculo } from "../utils/unidadeAtiva.js";
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
 export async function globalSearch(db, user, query) {
@@ -14,7 +15,8 @@ export async function globalSearch(db, user, query) {
       where: {
         userId: user.id,
         condominiumId,
-        deletedAt: null
+        deletedAt: null,
+        ...filtroVinculo(user.id)
       },
       select: {
         apartmentId: true,

@@ -348,7 +348,7 @@ class CommunicationService {
           const contact=await ApartmentContactService.eligibleForMessage(before,pkg);
           canPickup=contact.canPickup;
         } else {
-          const resident=await prisma.resident.findFirst({where:{condominiumId:before.condominiumId,userId:before.recipientUserId,deletedAt:null},include:{user:true}});
+          const resident=await prisma.resident.findFirst({where:{condominiumId:before.condominiumId,userId:before.recipientUserId,apartmentId:pkg.apartmentId,deletedAt:null},include:{user:true}});
           if(!resident || resident.apartmentId!==pkg.apartmentId || !resident.canViewPackages || resident.user.status!=="ACTIVE" || (before.channel==="WHATSAPP"&&!resident.whatsappOptIn) || this.normalizeRecipient(before.channel,before.channel==="WHATSAPP"?resident.user.phone:resident.user.email)!==before.recipient) throw new ApiError("Destinatário ou encomenda não está mais elegível para o aviso.",409);
         }
         const credential=canPickup?await PackageCredentialService.ensure(before.referenceId,before.condominiumId):null;

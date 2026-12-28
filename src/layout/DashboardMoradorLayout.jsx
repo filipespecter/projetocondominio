@@ -81,6 +81,9 @@ function DashboardMoradorLayout() {
             rotuloUnidade(
               user.resident?.apartment
             ),
+          // 28/12/2026: quantidade de unidades do mesmo login.
+          totalUnidades:
+            Array.isArray(user.residents) ? user.residents.length : 1,
         });
       } catch {
         if (mounted) {
@@ -110,6 +113,15 @@ function DashboardMoradorLayout() {
   /* =========================
      LOGOUT
   ========================= */
+
+  // 28/12/2026: morador com várias unidades — sai e volta ao login para escolher outra.
+  function trocarUnidade() {
+    authApi
+      .logout()
+      .finally(() => {
+        navigate("/login/morador", { replace: true });
+      });
+  }
 
   function sair() {
     authApi
@@ -345,8 +357,20 @@ function DashboardMoradorLayout() {
 
           </div>
 
+          {moradorLogado?.totalUnidades > 1 && (
+            <button
+              type="button"
+              style={{ ...styles.logout, margin: "0 0 10px 0", boxSizing: "border-box" }}
+              onClick={trocarUnidade}
+              title="Sair e entrar em outra unidade"
+            >
+              <FiHome />
+              Unidade {moradorLogado?.unidade}: trocar
+            </button>
+          )}
+
           <button
-            style={styles.logout}
+            style={{ ...styles.logout, marginLeft: 0, boxSizing: "border-box" }}
             onClick={sair}
           >
 

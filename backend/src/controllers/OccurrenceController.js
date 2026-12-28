@@ -95,12 +95,14 @@ class OccurrenceController {
     next
   ) {
     try {
-      const data =
+      const todas =
         await OccurrenceService
           .findByUser(
             req.user.id,
             req.user.condominiumId
           );
+      // 28/12/2026: com várias unidades, só as ocorrências da unidade em que entrou.
+      const data = req.user.apartmentId ? (todas ?? []).filter((o) => !o.apartmentId || o.apartmentId === req.user.apartmentId) : todas;
 
       const safeData = req.user.role === "RESIDENT"
         ? data.map((item) => ({

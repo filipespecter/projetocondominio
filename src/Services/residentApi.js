@@ -36,6 +36,12 @@ const residentApi = {
     return response?.data ?? null;
   },
 
+  // 28/12/2026: morador com várias unidades (o síndico vincula um por um).
+  async linkUnits(payload) {
+    const response = await api.post("/v1/residents/link-units", payload);
+    return response?.data?.data ?? response?.data;
+  },
+
   async remove(id) {
     const response = await api.delete(`/v1/residents/${id}`);
     // Devolve a resposta inteira: a mensagem diz se a exclusão foi definitiva (22/12/2026).

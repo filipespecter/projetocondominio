@@ -560,7 +560,7 @@ model User {
   deletedAt           DateTime?
 
   condominium       Condominium?      @relation("CondominiumUsers", fields: [condominiumId], references: [id], onDelete: Restrict)
-  resident          Resident?
+  residents         Resident[]
   doorman           Doorman?
   registeredVisitors Visitor[]        @relation("VisitorRegisteredBy")
   authorizedVisitors Visitor[]        @relation("VisitorAuthorizedBy")
@@ -621,6 +621,8 @@ model AuthSession {
   expiresAt        DateTime
   revokedAt        DateTime?
   revokeReason     String?
+  // 28/12/2026: unidade escolhida no login (morador com várias unidades).
+  activeResidentId String?  @db.Uuid
   ipAddress        String?
   userAgent        String?
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -665,7 +667,8 @@ model Resident {
   id            String @id @default(uuid()) @db.Uuid
   condominiumId String @db.Uuid
   apartmentId   String @db.Uuid
-  userId        String @unique @db.Uuid
+  // 28/12/2026: o mesmo usuário pode estar em várias unidades (um vínculo por unidade).
+  userId        String @db.Uuid
 
   residentType ResidentType @default(OWNER)
   birthDate    DateTime?    @db.Date
@@ -690,6 +693,8 @@ model Resident {
   privateServiceRequests PrivateServiceRequest[]
 
   packageDispatches PackageDispatch[]
+  @@unique([userId, apartmentId])
+  @@index([userId])
   @@index([condominiumId, apartmentId])
   @@index([condominiumId, isPrimary])
   @@index([deletedAt])

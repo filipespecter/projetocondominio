@@ -1,3 +1,4 @@
+import { unitAddress } from "../utils/unitAddress.js";
 import crypto from "node:crypto";
 import prisma from "../config/prisma.js";
 import BaseService from "./BaseService.js";
@@ -751,6 +752,11 @@ class ResidentService extends BaseService {
       );
     }
 
+    // 28/12/2026: o mesmo usuário não pode ter dois vínculos ativos na mesma unidade.
+    if (await prisma.resident.findFirst({ where: { userId: before.userId, apartmentId, deletedAt: null }, select: { id: true } })) {
+      throw new ApiError("Este morador já está vinculado a esse apartamento.", 409);
+    }
+
     await this.validateApartmentCapacity(
       apartmentId,
       condominiumId,
@@ -956,6 +962,21 @@ class ResidentService extends BaseService {
         condominiumId
       );
 
+    // 28/12/2026: morador com outras unidades — remove só o vínculo desta unidade.
+    // O login, a senha e as outras unidades continuam.
+    const outrasUnidades = await prisma.resident.count({ where: { userId: before.userId, condominiumId, deletedAt: null, id: { not: id } } });
+    if (outrasUnidades > 0) {
+      const desvinculado = await residentRepository.softDelete(id, condominiumId);
+      if (!desvinculado) throw new ApiError("Não foi possível remover o vínculo.", 400);
+      await this.syncApartmentOccupancy(before.apartmentId, condominiumId);
+      await AuditLogService.logDelete({
+        condominiumId, user: authenticatedUser, module: "RESIDENT", referenceId: id, beforeData: before,
+        details: `Vínculo do morador com a unidade removido. Ele continua em ${outrasUnidades} outra(s) unidade(s); login mantido.`,
+        requestContext,
+      });
+      return { message: "Vínculo com esta unidade removido. O morador continua nas outras unidades, com o mesmo login.", definitivo: false, desvinculado: true };
+    }
+
     const deleted =
       await residentRepository.softDelete(
         id,
@@ -1006,6 +1027,67 @@ class ResidentService extends BaseService {
         : "Morador excluído. Ele tinha histórico no sistema, que foi mantido; o nome de usuário e o e-mail já podem ser usados de novo.",
       definitivo: exclusao.definitivo,
     };
+  }
+
+  /**
+   * 28/12/2026: unidades vinculadas ao mesmo login do morador.
+   */
+  async unitsOf(id, condominiumId) {
+    const base = await this.findById(id, condominiumId);
+    const links = await prisma.resident.findMany({
+      where: { userId: base.userId, condominiumId, deletedAt: null },
+      include: { apartment: { select: { id: true, block: true, number: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    return links.map((r) => ({ residentId: r.id, apartmentId: r.apartmentId, label: unitAddress(r.apartment) }));
+  }
+
+  /**
+   * 28/12/2026: vincula moradores de uma unidade a outras unidades (o síndico escolhe um por um).
+   * Cada pessoa continua com o mesmo login; nas outras unidades entra sem ser "principal",
+   * com o mesmo tipo e as mesmas permissões (o síndico pode mudar depois).
+   */
+  async linkUnits(condominiumId, data, authenticatedUser, requestContext = null) {
+    const residentIds = [...new Set(data?.residentIds ?? [])];
+    const apartmentIds = [...new Set(data?.apartmentIds ?? [])];
+    if (!residentIds.length || !apartmentIds.length) throw new ApiError("Escolha os moradores e as unidades.", 422);
+    const origem = await prisma.resident.findMany({ where: { id: { in: residentIds }, condominiumId, deletedAt: null }, include: { user: { select: { id: true, name: true, status: true, deletedAt: true } } } });
+    if (origem.length !== residentIds.length) throw new ApiError("Algum morador escolhido não está mais disponível.", 422);
+    if (origem.some((r) => r.user?.deletedAt || r.user?.status !== "ACTIVE")) throw new ApiError("Só moradores com acesso ativo podem ser vinculados.", 422);
+    const destinos = await prisma.apartment.findMany({ where: { id: { in: apartmentIds }, condominiumId, deletedAt: null } });
+    if (destinos.length !== apartmentIds.length || destinos.some((a) => a.status === "INACTIVE")) throw new ApiError("Unidade indisponível neste condomínio.", 422);
+
+    const criados = [], ignorados = [];
+    await prisma.$transaction(async (tx) => {
+      for (const ap of destinos) {
+        let ocupacao = await tx.resident.count({ where: { condominiumId, apartmentId: ap.id, deletedAt: null } });
+        for (const r of origem) {
+          const label = unitAddress(ap);
+          if (r.apartmentId === ap.id) { ignorados.push({ nome: r.user.name, unidade: label, motivo: "já é desta unidade" }); continue; }
+          const existente = await tx.resident.findUnique({ where: { userId_apartmentId: { userId: r.userId, apartmentId: ap.id } } });
+          if (existente && !existente.deletedAt) { ignorados.push({ nome: r.user.name, unidade: label, motivo: "já vinculado" }); continue; }
+          if (ocupacao >= MAX_RESIDENTS_PER_APARTMENT) throw new ApiError(`${label} já tem ${MAX_RESIDENTS_PER_APARTMENT} moradores, o limite por unidade.`, 409);
+          const dados = {
+            residentType: r.residentType, birthDate: r.birthDate, isPrimary: false, isSecondary: false,
+            canReserve: r.canReserve, canOpenOccurrence: r.canOpenOccurrence, whatsappOptIn: r.whatsappOptIn,
+            canViewPackages: r.canViewPackages, canInviteVisitors: r.canInviteVisitors, canRequestServices: r.canRequestServices,
+          };
+          const vinculo = existente
+            ? await tx.resident.update({ where: { id: existente.id }, data: { ...dados, deletedAt: null } })
+            : await tx.resident.create({ data: { ...dados, condominiumId, apartmentId: ap.id, userId: r.userId } });
+          ocupacao++;
+          criados.push({ residentId: vinculo.id, nome: r.user.name, unidade: label });
+        }
+      }
+    });
+    for (const ap of destinos) await this.syncApartmentOccupancy(ap.id, condominiumId);
+    if (criados.length) {
+      await AuditLogService.logCreate({
+        condominiumId, user: authenticatedUser, module: "RESIDENT", referenceId: criados[0].residentId, afterData: { vinculos: criados.length },
+        details: `Moradores vinculados a outras unidades: ${criados.map((c) => `${c.nome} → ${c.unidade}`).join("; ")}.`, requestContext,
+      });
+    }
+    return { criados, ignorados };
   }
 
   /**

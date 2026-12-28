@@ -1,4 +1,7 @@
 import { Router } from "express";
+import { z } from "zod";
+import ResidentService from "../services/ResidentService.js";
+import { ApiError } from "../utils/ApiError.js";
 
 import ResidentController from "../controllers/ResidentController.js";
 
@@ -51,6 +54,38 @@ residentRoutes.get(
       res,
       next
     )
+);
+
+/**
+ * 28/12/2026: morador com várias unidades.
+ *   POST /api/v1/residents/link-units   { residentIds:[...], apartmentIds:[...] }
+ *   GET  /api/v1/residents/:id/units    unidades do mesmo login
+ */
+const linkUnitsSchema = z.object({
+  residentIds: z.array(z.string().uuid()).min(1).max(12),
+  apartmentIds: z.array(z.string().uuid()).min(1).max(20),
+}).strict();
+residentRoutes.post(
+  "/link-units",
+  administrativeRoles,
+  async (req, res, next) => {
+    try {
+      const parsed = linkUnitsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) throw new ApiError("Escolha os moradores e as unidades.", 422);
+      const data = await ResidentService.linkUnits(req.user.condominiumId, parsed.data, req.user, { ipAddress: req.ip ?? null, userAgent: req.get?.("user-agent") ?? null });
+      res.json({ success: true, message: data.criados.length ? "Moradores vinculados às unidades." : "Nenhum vínculo novo.", data });
+    } catch (e) { next(e); }
+  }
+);
+residentRoutes.get(
+  "/:id/units",
+  administrativeRoles,
+  async (req, res, next) => {
+    try {
+      if (!z.string().uuid().safeParse(req.params.id).success) throw new ApiError("Morador inválido.", 422);
+      res.json({ success: true, data: await ResidentService.unitsOf(req.params.id, req.user.condominiumId) });
+    } catch (e) { next(e); }
+  }
 );
 
 /**

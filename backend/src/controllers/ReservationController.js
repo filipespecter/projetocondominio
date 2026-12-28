@@ -65,10 +65,12 @@ class ReservationController {
 
   async myReservations(req, res, next) {
     try {
-      const data = await ReservationService.findByUser(
+      const todas = await ReservationService.findByUser(
         req.user.id,
         req.user.condominiumId
       );
+      // 28/12/2026: morador com várias unidades vê só as reservas da unidade em que entrou.
+      const data = req.user.apartmentId ? (todas ?? []).filter((r) => !r.apartmentId || r.apartmentId === req.user.apartmentId) : todas;
 
       return res.json({ success: true, data: forResident(req.user, residentReservation, data) });
     } catch (error) {

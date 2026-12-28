@@ -99,6 +99,7 @@ function Login() {
   const [avisoSenhaPorteiro, setAvisoSenhaPorteiro] = useState(false);
 
   const [trocaObrigatoria, setTrocaObrigatoria] = useState(false);
+  const [unidadesEscolha, setUnidadesEscolha] = useState(null);
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmacaoNovaSenha, setConfirmacaoNovaSenha] = useState("");
   const [trocandoSenha, setTrocandoSenha] = useState(false);
@@ -491,7 +492,9 @@ function Login() {
    * LOGIN REAL VIA BACKEND
    * =====================================================
    */
-  async function fazerLogin() {
+  // 28/12/2026: morador com várias unidades escolhe em qual entrar (residentId do vínculo).
+  async function fazerLogin(residentIdEscolhido) {
+    const residentId = typeof residentIdEscolhido === "string" ? residentIdEscolhido : undefined;
     if (loginEmCurso.current || carregando || remainingSeconds > 0) {
       return;
     }
@@ -530,7 +533,14 @@ function Login() {
           portalType: tipo,
           username: usuarioDigitado,
           password: senhaDigitada,
+          residentId,
         });
+
+      if (resultadoLogin?.unitSelectionRequired) {
+        setUnidadesEscolha(resultadoLogin.units ?? []);
+        return;
+      }
+      setUnidadesEscolha(null);
 
       const usuarioBackend =
         resultadoLogin.user;
@@ -789,6 +799,36 @@ function Login() {
     ) {
       fazerLogin();
     }
+  }
+
+  function escolherUnidade(event) {
+    fazerLogin(event.currentTarget.dataset.resident);
+  }
+
+  if (unidadesEscolha && !trocaObrigatoria) {
+    return (
+      <div className="ic-login" style={styles.container}>
+        <div style={{ ...styles.formSide, width: "min(520px, 100%)", borderRadius: "32px", boxShadow: "0 30px 80px rgba(88,28,135,0.16)", zIndex: 2 }}>
+          <div style={{ ...styles.iconCircle, background: perfil.gradient }}><FaKey size={38} color="white" /></div>
+          <span style={styles.profileBadge}>Várias unidades</span>
+          <h1 style={styles.title}>Em qual unidade deseja entrar?</h1>
+          <p style={styles.subtitle}>Seu usuário está vinculado a mais de uma unidade. Encomendas, reservas, visitantes e cobranças aparecem separados por unidade. Para ver outra unidade, saia e entre de novo escolhendo a outra.</p>
+          <div role="group" aria-label="Unidades vinculadas" style={{ display: "grid", gap: "10px", width: "100%", margin: "8px 0 14px" }}>
+            {unidadesEscolha.map((u) => (
+              <button key={u.residentId} type="button" disabled={carregando} data-resident={u.residentId} onClick={escolherUnidade}
+                style={{ ...styles.button, background: perfil.gradient, margin: 0, boxSizing: "border-box" }}>
+                {carregando ? "Entrando..." : u.label}
+              </button>
+            ))}
+          </div>
+          {erro ? <div style={styles.errorBox}>{erro}</div> : null}
+          <button type="button" disabled={carregando} onClick={() => { setUnidadesEscolha(null); setErro(""); }}
+            style={{ margin: "0 auto", display: "block", background: "none", border: 0, color: "#5b21b6", fontWeight: 700, cursor: "pointer", padding: "10px" }}>
+            Voltar
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (trocaObrigatoria) {

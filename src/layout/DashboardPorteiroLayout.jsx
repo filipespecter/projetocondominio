@@ -404,20 +404,25 @@ function DashboardPorteiroLayout() {
 
           </div>
 
-          <button type="button" className="ic-encerrar-plantao" onClick={encerrarPlantao}>
-            <FiClock aria-hidden="true" /> Encerrar plantão
-          </button>
+          {/* 28/12/2026: os dois botões no mesmo bloco, com a mesma largura e alinhamento. */}
+          <div className="ic-por-rodape-acoes">
+            <button type="button" className="ic-encerrar-plantao" onClick={encerrarPlantao}>
+              <FiClock aria-hidden="true" /> Encerrar plantão
+            </button>
 
-          <button
-            style={styles.logoutButton}
-            onClick={sair}
-          >
+            <button
+              type="button"
+              className="ic-por-sair"
+              style={styles.logoutButton}
+              onClick={sair}
+            >
 
-            <FiLogOut />
+              <FiLogOut />
 
-            Encerrar sessão
+              Encerrar sessão
 
-          </button>
+            </button>
+          </div>
 
         </div>
 
