@@ -2,6 +2,7 @@ import BaseService from "./BaseService.js";
 import AuditLogService from "./AuditLogService.js";
 import operationalRecordRepository from "../repositories/OperationalRecordRepository.js";
 import { ApiError } from "../utils/ApiError.js";
+import { plantaoAberto } from "./DoormanDutyService.js";
 
 class OperationalRecordService extends BaseService {
   constructor() {
@@ -27,9 +28,43 @@ class OperationalRecordService extends BaseService {
     return current - previous;
   }
 
-  async findAll(condominiumId) {
+  async findAll(condominiumId, user = null) {
     if (!condominiumId) throw new ApiError("Condomínio não identificado.", 400);
-    return operationalRecordRepository.findByCondominium(condominiumId);
+    const rows = await operationalRecordRepository.findByCondominium(condominiumId);
+    // 28/12/2026: o porteiro corrige só os próprios registros do plantão em aberto.
+    if (user?.role !== "DOORMAN") return (rows ?? []).map((r) => ({ ...r, canEdit: true }));
+    const inicio = await plantaoAberto(user);
+    return (rows ?? []).map((r) => ({ ...r, canEdit: Boolean(inicio && r.createdByUserId === user.id && new Date(r.createdAt) >= inicio) }));
+  }
+
+  dados(data) {
+    const previousReading = data.previousReading === null || data.previousReading === undefined || data.previousReading === "" ? null : Number(data.previousReading);
+    const currentReading = data.currentReading === null || data.currentReading === undefined || data.currentReading === "" ? null : Number(data.currentReading);
+    return {
+      recordDate: this.normalizeDate(data.recordDate),
+      recordTime: String(data.recordTime).trim(),
+      responsibleName: String(data.responsibleName).trim(),
+      previousReading,
+      currentReading,
+      consumption: this.calculate(previousReading, currentReading, data.consumption),
+      wellStatus: String(data.wellStatus ?? "Desligado").trim(),
+      notes: data.notes ? String(data.notes).trim() : null,
+    };
+  }
+
+  // 28/12/2026: correção. Síndico/gerente: qualquer registro. Porteiro: só os dele, no plantão aberto.
+  async update(id, condominiumId, data, user, requestContext = null) {
+    const before = await operationalRecordRepository.findById(id, condominiumId);
+    if (!before) throw new ApiError("Registro operacional não encontrado.", 404);
+    if (user?.role === "DOORMAN") {
+      const inicio = await plantaoAberto(user);
+      if (!inicio || before.createdByUserId !== user.id || new Date(before.createdAt) < inicio) {
+        throw new ApiError("Você só pode corrigir os seus registros do plantão em aberto. Para outros, fale com o síndico.", 403);
+      }
+    }
+    const updated = await operationalRecordRepository.update({ id, condominiumId, deletedAt: null }, this.dados(data));
+    await AuditLogService.logUpdate({ condominiumId, user, module: "OPERATIONAL_RECORD", referenceId: id, beforeData: before, afterData: updated, details: "Registro operacional COMPESA/Poço corrigido.", requestContext });
+    return updated;
   }
 
   async create(condominiumId, data, user, requestContext=null) {

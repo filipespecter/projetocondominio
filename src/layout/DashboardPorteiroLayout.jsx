@@ -7,7 +7,7 @@ import {
   useLocation
 } from "react-router-dom";
 
-import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome, FiRepeat, FiClock } from "react-icons/fi";
+import { FiPackage, FiClipboard, FiUsers, FiLogOut, FiBook, FiPieChart, FiFileText, FiHome, FiRepeat, FiClock, FiDroplet } from "react-icons/fi";
 
 import { useEffect, useState } from "react";
 import logoStar from "../assets/images/logo-star-infinity-simbolo.png";
@@ -381,6 +381,25 @@ function DashboardPorteiroLayout() {
 
               <span>
                 Livro de Ocorrências
+              </span>
+            </Link>
+
+            {/* 28/12/2026: controle diário COMPESA / Poço é preenchido pela portaria. */}
+            <Link
+              to="/dashboard/porteiro/operacional"
+              style={{
+                ...styles.menuItem,
+                ...(ativo("/dashboard/porteiro/operacional")
+                  ? styles.active
+                  : {})
+              }}
+            >
+              <span style={styles.menuIcon}>
+                <FiDroplet />
+              </span>
+
+              <span>
+                Operacional / COMPESA
               </span>
             </Link>
 

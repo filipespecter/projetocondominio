@@ -28,3 +28,11 @@ test("alinhamento: botões do rodapé do porteiro e da escolha de unidade sem de
   assert.match(css, /\.ic-por-rodape-acoes>button\.ic-encerrar-plantao,\.ic-por-rodape-acoes>button\.ic-por-sair\{[^}]*margin:0!important/);
   assert.match(ler("../pages/login.jsx"), /background: perfil\.gradient, margin: 0, boxSizing: "border-box"/);
 });
+
+test("COMPESA/Poço: menu da portaria e síndico só acompanha", () => {
+  assert.match(ler("../layout/DashboardPorteiroLayout.jsx"), /to="\/dashboard\/porteiro\/operacional"/);
+  assert.match(ler("../App.jsx"), /path="operacional" element=\{<OperacionalPorteiro \/>\}/);
+  assert.match(ler("../pages/sindico/Prestadores.jsx"), /<RegistrosOperacionais modo="sindico" \/>/);
+  const c = ler("../components/RegistrosOperacionais.jsx");
+  assert.match(c, /const mostrarFormulario = modo === "porteiro" \|\| Boolean\(editandoId\)/);
+});

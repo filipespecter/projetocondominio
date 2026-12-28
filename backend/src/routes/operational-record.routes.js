@@ -5,7 +5,10 @@ import { validateCreateOperationalRecord, validateOperationalRecordId } from "..
 const operationalRecordRoutes=Router();
 operationalRecordRoutes.use(authMiddleware);
 const roles=authorizeRoles("CONDOMINIUM_ADMIN","MANAGER");
-operationalRecordRoutes.get("/",roles,(req,res,next)=>OperationalRecordController.index(req,res,next));
-operationalRecordRoutes.post("/",roles,validateCreateOperationalRecord,(req,res,next)=>OperationalRecordController.create(req,res,next));
+// 28/12/2026: a portaria preenche o controle diário (ver, registrar e corrigir os próprios no plantão).
+const portaria=authorizeRoles("CONDOMINIUM_ADMIN","MANAGER","DOORMAN");
+operationalRecordRoutes.get("/",portaria,(req,res,next)=>OperationalRecordController.index(req,res,next));
+operationalRecordRoutes.post("/",portaria,validateCreateOperationalRecord,(req,res,next)=>OperationalRecordController.create(req,res,next));
+operationalRecordRoutes.patch("/:id",portaria,validateOperationalRecordId,validateCreateOperationalRecord,(req,res,next)=>OperationalRecordController.update(req,res,next));
 operationalRecordRoutes.delete("/:id",roles,validateOperationalRecordId,(req,res,next)=>OperationalRecordController.remove(req,res,next));
 export default operationalRecordRoutes;

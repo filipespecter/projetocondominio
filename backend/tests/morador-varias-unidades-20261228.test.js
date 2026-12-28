@@ -42,3 +42,24 @@ test("migração: troca a unicidade sem apagar dados", () => {
   assert.match(sql, /CREATE UNIQUE INDEX "Resident_userId_apartmentId_key"/);
   assert.match(sql, /ADD COLUMN "activeResidentId" UUID;/);
 });
+
+test("retirada: aviso por WhatsApp/e-mail com quem retirou, sem código", async () => {
+  const { formatPickupNotice } = await import("../src/services/PackagePickupNoticeService.js");
+  const wa = formatPickupNotice({ channel: "WHATSAPP", condominiumName: "Residencial Teste", apartmentLabel: "Apto 302", recipientName: "Ana", withdrawnBy: "Carlos", deliveredAt: "2026-12-28T19:40:00Z", packageType: "Caixa" });
+  assert.match(wa, /\*Encomenda retirada\*/);
+  assert.match(wa, /retirada na portaria por \*Carlos\* em 28\/12\/2026 às 16:40/);
+  assert.doesNotMatch(wa, /\b\d{6}\b/);
+  const s = ler("../src/services/PackageService.js");
+  assert.equal((s.match(/PackagePickupNoticeService\.later\(/g) || []).length, 2);
+});
+
+test("COMPESA/Poço: portaria vê, registra e corrige os próprios no plantão; excluir só síndico", () => {
+  const r = ler("../src/routes/operational-record.routes.js");
+  assert.match(r, /const portaria=authorizeRoles\("CONDOMINIUM_ADMIN","MANAGER","DOORMAN"\)/);
+  assert.match(r, /\.get\("\/",portaria/);
+  assert.match(r, /\.post\("\/",portaria/);
+  assert.match(r, /\.patch\("\/:id",portaria/);
+  assert.match(r, /\.delete\("\/:id",roles/);
+  const s = ler("../src/services/OperationalRecordService.js");
+  assert.match(s, /before\.createdByUserId !== user\.id \|\| new Date\(before\.createdAt\) < inicio/);
+});

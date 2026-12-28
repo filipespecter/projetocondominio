@@ -12,6 +12,7 @@ import residentRepository from "../repositories/ResidentRepository.js";
 import { ApiError } from "../utils/ApiError.js";
 import PickupCredential from "../utils/PickupCredential.js";
 import { unitAddress } from "../utils/unitAddress.js";
+import PackagePickupNoticeService from "./PackagePickupNoticeService.js";
 import { saveImageDataUrl, imageAsDataUrl } from "../utils/imageUpload.js";
 
 class PackageService extends BaseService {
@@ -553,6 +554,9 @@ class PackageService extends BaseService {
       )
     );
 
+    // 28/12/2026: aviso de retirada por WhatsApp/e-mail (depois da baixa).
+    PackagePickupNoticeService.later({ condominiumId, pkg: updated, withdrawnBy: pessoa.withdrawnBy, user: authenticatedUser });
+
     const detalhes = `Retirada SEM CÓDIGO confirmada por ${authenticatedUser?.name ?? "operador"}. Retirado por ${pessoa.withdrawnBy}${pessoa.withdrawnDocument ? ` (doc. ${pessoa.withdrawnDocument})` : ""}. Motivo: ${motivo}`;
     await AuditLogService.createLog({
       condominiumId,
@@ -682,10 +686,13 @@ class PackageService extends BaseService {
               deliveredAt:
                 updated.deliveredAt,
               apartmentLabel:
-                `${updated.apartment.block} - ${updated.apartment.number}`,
+                unitAddress(updated.apartment),
             })
       )
     );
+
+    // 28/12/2026: aviso de retirada por WhatsApp/e-mail (depois da baixa).
+    PackagePickupNoticeService.later({ condominiumId, pkg: updated, withdrawnBy, user: authenticatedUser });
 
     await AuditLogService.logUpdate({
       condominiumId,

@@ -6,11 +6,15 @@ function requestContext(req) {
 
 class OperationalRecordController {
   async index(req,res,next) {
-    try { return res.json({ success:true, data: await OperationalRecordService.findAll(req.user.condominiumId) }); }
+    try { return res.json({ success:true, data: await OperationalRecordService.findAll(req.user.condominiumId, req.user) }); }
     catch(error){ return next(error); }
   }
   async create(req,res,next) {
     try { const data=await OperationalRecordService.create(req.user.condominiumId,req.body,req.user,requestContext(req)); return res.status(201).json({success:true,message:"Registro operacional criado com sucesso.",data}); }
+    catch(error){ return next(error); }
+  }
+  async update(req,res,next) {
+    try { const data=await OperationalRecordService.update(req.params.id,req.user.condominiumId,req.body,req.user,requestContext(req)); return res.json({success:true,message:"Registro operacional corrigido.",data}); }
     catch(error){ return next(error); }
   }
   async remove(req,res,next) {
