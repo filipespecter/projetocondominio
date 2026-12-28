@@ -99,6 +99,46 @@ class ProviderAccessService extends BaseService {
     }
   }
 
+
+  // 28/12/2026: data e hora informadas no fuso do condomínio (Brasil, UTC-3).
+  localDateTime(dateValue, time) {
+    if (!dateValue || !time) return null;
+    const day = dateValue instanceof Date
+      ? `${dateValue.getFullYear()}-${String(dateValue.getMonth() + 1).padStart(2, "0")}-${String(dateValue.getDate()).padStart(2, "0")}`
+      : String(dateValue).slice(0, 10);
+    const result = new Date(`${day}T${time}:00-03:00`);
+    return Number.isNaN(result.getTime()) ? null : result;
+  }
+
+  appendCompletionNote(notes, comment) {
+    const text = this.normalizeOptionalText(comment);
+    if (!text) return notes ?? null;
+    const line = `Finalização: ${text}`;
+    return notes ? `${notes}\n${line}`.slice(0, 1000) : line;
+  }
+
+  /**
+   * Dados de entrada/saída para serviço registrado como em andamento ou realizado.
+   * Não aceita horários no futuro nem saída antes da entrada.
+   */
+  situationData({ situation, scheduledDate, scheduledStartTime, exitDate, exitTime, completionNotes, notes, userId, enteredAt = null }) {
+    const now = new Date();
+    const entry = enteredAt ?? this.localDateTime(scheduledDate, scheduledStartTime);
+    if (!entry) throw new ApiError("Informe a data e a hora de entrada do serviço.", 400);
+    if (entry > now) throw new ApiError("Para um serviço futuro, use a situação Pendente (agendado).", 400);
+    const data = { status: situation, enteredAt: entry, entryRegisteredByUserId: userId };
+    if (situation === "EXITED") {
+      const exit = exitTime ? this.localDateTime(exitDate || scheduledDate, exitTime) : now;
+      if (!exit) throw new ApiError("Data ou hora de saída inválida.", 400);
+      if (exit > now) throw new ApiError("A saída não pode ficar no futuro.", 400);
+      if (exit < entry) throw new ApiError("A saída não pode ser antes da entrada.", 400);
+      data.exitedAt = exit;
+      data.exitRegisteredByUserId = userId;
+      data.notes = this.appendCompletionNote(notes, completionNotes);
+    }
+    return data;
+  }
+
   /**
    * Valida horário no formato HH:mm.
    */
@@ -429,7 +469,12 @@ class ProviderAccessService extends BaseService {
       data.scheduledEndTime
     );
 
-    this.validateFutureSchedule(scheduledDate, scheduledStartTime);
+    const situation = data.situation ?? "SCHEDULED";
+    const baseNotes = this.normalizeOptionalText(data.notes);
+    const extra = situation === "SCHEDULED"
+      ? (this.validateFutureSchedule(scheduledDate, scheduledStartTime), {})
+      : this.situationData({ situation, scheduledDate, scheduledStartTime, exitDate: data.exitDate, exitTime: data.exitTime,
+          completionNotes: data.completionNotes, notes: baseNotes, userId: authenticatedUser.id });
 
     const access =
       await providerAccessRepository
@@ -469,6 +514,8 @@ class ProviderAccessService extends BaseService {
 
             exitRegisteredByUserId:
               null,
+
+            ...extra,
           }
         );
 
@@ -479,7 +526,11 @@ class ProviderAccessService extends BaseService {
       referenceId: access.id,
       afterData: access,
       details:
-        "Acesso de prestador agendado.",
+        situation === "EXITED"
+          ? "Serviço de prestador registrado como realizado."
+          : situation === "INSIDE"
+            ? "Serviço de prestador registrado como em andamento."
+            : "Acesso de prestador agendado.",
       requestContext,
     });
 
@@ -507,6 +558,13 @@ class ProviderAccessService extends BaseService {
       );
 
     if (
+      before.status === "INSIDE" &&
+      data.situation === "EXITED"
+    ) {
+      return this.finish(id, condominiumId, data, authenticatedUser, requestContext);
+    }
+
+    if (
       before.status !==
       "SCHEDULED"
     ) {
@@ -515,6 +573,8 @@ class ProviderAccessService extends BaseService {
         409
       );
     }
+
+    const situation = data.situation ?? "SCHEDULED";
 
     const updateData = {
       ...data,
@@ -565,9 +625,17 @@ class ProviderAccessService extends BaseService {
         : before.scheduledEndTime
     );
 
-    if (updateData.scheduledDate !== undefined || updateData.scheduledStartTime !== undefined) {
+    if (situation === "SCHEDULED" && (updateData.scheduledDate !== undefined || updateData.scheduledStartTime !== undefined)) {
       this.validateFutureSchedule(scheduledDate, scheduledStartTime);
     }
+    const newNotes = updateData.notes !== undefined ? this.normalizeOptionalText(updateData.notes) : before.notes;
+    const situationExtra = situation === "SCHEDULED" ? null
+      : this.situationData({ situation, scheduledDate, scheduledStartTime, exitDate: updateData.exitDate, exitTime: updateData.exitTime,
+          completionNotes: updateData.completionNotes, notes: newNotes, userId: authenticatedUser.id });
+    delete updateData.situation;
+    delete updateData.exitDate;
+    delete updateData.exitTime;
+    delete updateData.completionNotes;
 
     delete updateData.id;
     delete updateData.condominiumId;
@@ -630,18 +698,76 @@ class ProviderAccessService extends BaseService {
       );
     }
 
+    let finalAccess = updated;
+    if (situationExtra) {
+      finalAccess = await providerAccessRepository.applySituation(id, condominiumId, ["SCHEDULED"], situationExtra);
+      if (!finalAccess) throw new ApiError("A situação do serviço mudou. Atualize a tela e tente novamente.", 409);
+    }
+
     await AuditLogService.logUpdate({
       condominiumId,
       user: authenticatedUser,
       module: "PROVIDER_ACCESS",
       referenceId: id,
       beforeData: before,
-      afterData: updated,
+      afterData: finalAccess,
       details:
-        "Agendamento de prestador atualizado.",
+        situationExtra
+          ? (situation === "EXITED" ? "Serviço de prestador atualizado como realizado." : "Serviço de prestador atualizado como em andamento.")
+          : "Agendamento de prestador atualizado.",
       requestContext,
     });
 
+    return finalAccess;
+  }
+
+  /**
+   * 28/12/2026: finaliza um serviço pendente ou em andamento.
+   * Pendente com horário já passado: a entrada fica no horário agendado.
+   * Término padrão: agora. Comentário opcional vai para as observações.
+   */
+  async finish(
+    id,
+    condominiumId,
+    data = {},
+    authenticatedUser,
+    requestContext = null
+  ) {
+    this.validateAuthenticatedUser(authenticatedUser);
+    const before = await this.findById(id, condominiumId);
+    if (!["SCHEDULED", "INSIDE"].includes(before.status)) {
+      throw new ApiError("Este serviço já foi finalizado ou cancelado.", 409);
+    }
+    const now = new Date();
+    let enteredAt = before.enteredAt ?? null;
+    if (!enteredAt) {
+      const scheduled = this.localDateTime(before.scheduledDate, before.scheduledStartTime);
+      if (scheduled && scheduled > now) {
+        throw new ApiError("Este serviço está agendado para depois de agora. Ajuste a data no cadastro ou cancele o agendamento.", 409);
+      }
+      enteredAt = scheduled ?? now;
+    }
+    const extra = this.situationData({
+      situation: "EXITED", scheduledDate: before.scheduledDate, scheduledStartTime: before.scheduledStartTime,
+      exitDate: data.exitDate, exitTime: data.exitTime, completionNotes: data.completionNotes,
+      notes: before.notes, userId: authenticatedUser.id, enteredAt,
+    });
+    if (before.status === "INSIDE") {
+      delete extra.enteredAt;
+      delete extra.entryRegisteredByUserId;
+    }
+    const updated = await providerAccessRepository.applySituation(id, condominiumId, [before.status], extra);
+    if (!updated) throw new ApiError("A situação do serviço mudou. Atualize a tela e tente novamente.", 409);
+    await AuditLogService.logStatusChange({
+      condominiumId,
+      user: authenticatedUser,
+      module: "PROVIDER_ACCESS",
+      referenceId: id,
+      previousStatus: before.status,
+      newStatus: updated.status,
+      details: data.completionNotes ? "Serviço finalizado com comentário." : "Serviço finalizado.",
+      requestContext,
+    });
     return updated;
   }
 

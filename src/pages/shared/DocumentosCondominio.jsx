@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import apartmentApi from "../../Services/apartmentApi.js";
 import residentApi from "../../Services/residentApi.js";
+import providerAccessApi from "../../Services/providerAccessApi.js";
 import "../../styles/acervo.css";
 import authApi from "../../Services/authApi.js";
 import documentApi from "../../Services/documentApi.js";
@@ -34,7 +35,13 @@ const initialForm = {
   documentDate: "",
   apartmentId: "",
   residentId: "",
+  providerAccessId: "",
   files: [],
+};
+// 28/12/2026: rótulo do serviço de prestador (prestador · serviço · data).
+const serviceName = (a) => {
+  const data = a.scheduledDate ? String(a.scheduledDate).slice(0, 10).split("-").reverse().join("/") : "";
+  return [a.serviceProvider?.name, a.serviceDescription, data].filter(Boolean).join(" · ") || "Serviço";
 };
 const labelOf = (items, value) =>
   items.find(([key]) => key === value)?.[1] ?? value;
@@ -97,6 +104,7 @@ export default function DocumentosCondominio() {
     [advanced, setAdvanced] = useState(false);
   const [units, setUnits] = useState([]),
     [people, setPeople] = useState([]),
+    [services, setServices] = useState([]),
     [filters, setFilters] = useState(blank),
     [page, setPage] = useState(1),
     [limit, setLimit] = useState(10);
@@ -107,6 +115,8 @@ export default function DocumentosCondominio() {
         setUnits(u.items ?? u);
         setPeople(p.items ?? p);
       })
+      .then(() => providerAccessApi.list())
+      .then((lista) => setServices((lista?.items ?? lista ?? []).filter((a) => a.status !== "CANCELED")))
       .catch(() =>
         setFeedback({
           type: "error",
@@ -192,6 +202,7 @@ export default function DocumentosCondominio() {
         : "",
       apartmentId: item.apartmentId || "",
       residentId: item.residentId || "",
+      providerAccessId: item.providerAccessId || "",
       files: [],
     });
     setFeedback(null);
@@ -234,6 +245,7 @@ export default function DocumentosCondominio() {
           documentDate: form.documentDate || null,
           apartmentId: form.apartmentId || null,
           residentId: form.residentId || null,
+          ...(manager ? { providerAccessId: form.providerAccessId || null } : {}),
         };
         if (file) {
           setFeedback({
@@ -468,6 +480,21 @@ export default function DocumentosCondominio() {
                   )}
                 </select>
               </F>
+              <F label="Serviço de prestador (opcional)">
+                <select
+                  className="icm-select"
+                  value={form.providerAccessId}
+                  onChange={(e) => setForm({ ...form, providerAccessId: e.target.value })}
+                >
+                  <option value="">Sem serviço</option>
+                  {form.providerAccessId && !services.some((a) => a.id === form.providerAccessId) && (
+                    <option value={form.providerAccessId}>Serviço arquivado (vínculo anterior)</option>
+                  )}
+                  {services.map((a) => (
+                    <option key={a.id} value={a.id}>{serviceName(a)}</option>
+                  ))}
+                </select>
+              </F>
               {linked && (
                 <small style={{ gridColumn: "1 / -1" }}>
                   Vínculos valem para todo o lote. Acesso restrito à gestão.
@@ -692,6 +719,12 @@ export default function DocumentosCondominio() {
                         name: "Arquivado",
                       },
                     )}
+                  </p>
+                )}
+                {item.providerAccessId && manager && (
+                  <p>
+                    Serviço ·{" "}
+                    {(() => { const a = services.find((x) => x.id === item.providerAccessId); return a ? serviceName(a) : "Arquivado"; })()}
                   </p>
                 )}
                 {item.description && <p>{item.description}</p>}

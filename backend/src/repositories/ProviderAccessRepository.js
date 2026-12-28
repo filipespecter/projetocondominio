@@ -467,6 +467,37 @@ class ProviderAccessRepository extends BaseRepository {
   }
 
   /**
+   * 28/12/2026: aplica situação de serviço já iniciado/realizado
+   * (somente a partir das situações permitidas, de forma atômica).
+   */
+  async applySituation(
+    id,
+    condominiumId,
+    fromStatuses,
+    data
+  ) {
+    const result =
+      await this.updateMany(
+        {
+          id,
+          condominiumId,
+          status: { in: fromStatuses },
+          deletedAt: null,
+        },
+        data
+      );
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return this.findById(
+      id,
+      condominiumId
+    );
+  }
+
+  /**
    * Cancela um acesso ainda agendado.
    */
   async cancel(
