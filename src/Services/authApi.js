@@ -168,6 +168,7 @@ export async function login({
   portalType,
   username,
   password,
+  residentId,
 }) {
   const response =
     await api.post(
@@ -189,6 +190,9 @@ export async function login({
           String(
             password ?? ""
           ),
+
+        // 28/12/2026: unidade escolhida (morador com várias unidades).
+        ...(residentId ? { residentId } : {}),
       },
       {
         authenticated: false,
@@ -197,6 +201,11 @@ export async function login({
 
   const data =
     response?.data;
+
+  // Morador com várias unidades: nenhuma sessão ainda; a tela pede a unidade.
+  if (data?.unitSelectionRequired) {
+    return data;
+  }
 
   if (
     !data?.accessToken ||

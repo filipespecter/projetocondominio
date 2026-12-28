@@ -26,6 +26,8 @@ class AuthController extends BaseController {
         req.body,
         this.getRequestContext(req)
       );
+    // 28/12/2026: morador com várias unidades — primeiro escolhe a unidade (nenhuma sessão criada ainda).
+    if (result?.unitSelectionRequired) return this.success(res, "Escolha a unidade para entrar.", result);
     res.cookie(REFRESH_COOKIE,result.refreshToken,cookieOptions()); delete result.refreshToken;
 
     return this.success(

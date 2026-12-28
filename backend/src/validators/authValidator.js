@@ -89,6 +89,9 @@ export const loginSchema = z
         200,
         "A senha informada é inválida."
       ),
+
+    // 28/12/2026: morador com várias unidades escolhe em qual entrar.
+    residentId: z.string().uuid("Unidade inválida.").optional(),
   })
   .strict();
 

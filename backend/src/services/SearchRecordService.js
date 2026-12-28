@@ -1,3 +1,4 @@
+import { filtroVinculo } from "../utils/unidadeAtiva.js";
 import { z } from "zod";
 import { ApiError } from "../utils/ApiError.js";
 export async function searchRecord(db, user, type, id) {
@@ -32,7 +33,8 @@ export async function searchRecord(db, user, type, id) {
     const resident = await db.resident.findFirst({
       where: {
         ...common,
-        userId: user.id
+        userId: user.id,
+        ...filtroVinculo(user.id)
       },
       select: {
         apartmentId: true,

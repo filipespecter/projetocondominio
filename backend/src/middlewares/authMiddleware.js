@@ -1,3 +1,4 @@
+import { comUnidadeAtiva } from "../utils/unidadeAtiva.js";
 import { enforceIdle } from "../utils/sessionIdle.js";
 import Jwt from "../utils/Jwt.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -67,7 +68,7 @@ export async function authMiddleware(
     }
     const [user,session]=await Promise.all([
       prisma.user.findFirst({where:{id:payload.sub,deletedAt:null},select:{id:true,name:true,condominiumId:true,role:true,status:true,securityVersion:true,mustChangePassword:true,idleTimeoutMinutes:true}}),
-      payload.sid?prisma.authSession.findUnique({where:{id:payload.sid},select:{id:true,userId:true,revokedAt:true,expiresAt:true,lastInteractionAt:true,createdAt:true}}):null,
+      payload.sid?prisma.authSession.findUnique({where:{id:payload.sid},select:{id:true,userId:true,revokedAt:true,expiresAt:true,lastInteractionAt:true,createdAt:true,activeResidentId:true}}):null,
     ]);
     if(!user||user.status!=="ACTIVE"||user.securityVersion!==payload.sv||!session||session.userId!==user.id||session.revokedAt) throw new ApiError("Sessão inválida ou revogada.",401,{code:"SESSION_REVOKED"});
 
@@ -87,6 +88,15 @@ export async function authMiddleware(
       token,
       payload,
     };
+
+    // 28/12/2026: morador com várias unidades — a sessão vale só para a unidade escolhida no login.
+    if (user.role === "RESIDENT" && session.activeResidentId) {
+      const vinculo = await prisma.resident.findFirst({ where: { id: session.activeResidentId, userId: user.id, deletedAt: null }, select: { id: true, apartmentId: true } });
+      if (!vinculo) throw new ApiError("Esta unidade não está mais vinculada ao seu usuário. Entre novamente.", 401, { code: "SESSION_REVOKED" });
+      req.user.residentId = vinculo.id;
+      req.user.apartmentId = vinculo.apartmentId;
+      return comUnidadeAtiva({ userId: user.id, residentId: vinculo.id }, () => next());
+    }
 
     return next();
   } catch (error) {

@@ -14,6 +14,7 @@ import SenhaInput from "../../components/SenhaInput.jsx";
 import UsuarioPadrao, { confirmarUsuarioPadrao } from "../../components/UsuarioPadrao.jsx";
 import usernameApi from "../../Services/usernameApi.js";
 import configurationApi from "../../Services/configurationApi.js";
+import { rotuloUnidade } from "../../utils/unidade.js";
 
 function limparTelefone(valor) {
   return String(valor ?? "")
@@ -51,6 +52,9 @@ function Moradores() {
   const [saving,setSaving] = useState(false);
   const [createAccess,setCreateAccess] = useState(true);
   const [accessReceipt,setAccessReceipt] = useState(null);
+  // 28/12/2026: vincular moradores desta unidade a outras unidades (mesmo login).
+  const [vinculo,setVinculo] = useState(null); // { origem, moradores:Set, unidades:Set, busca }
+  const [vinculando,setVinculando] = useState(false);
 
   const typeFront = { OWNER:"Proprietário", TENANT:"Inquilino", DEPENDENT:"Dependente", OTHER:"Outro" };
   const typeBack = { "Proprietário":"OWNER", "Inquilino":"TENANT", "Dependente":"DEPENDENT", "Cônjuge":"DEPENDENT", "Outro":"OTHER" };
@@ -262,8 +266,49 @@ function Moradores() {
     }
   }
 
+  // Outras unidades do mesmo login (mesmo usuário em mais de um apartamento).
+  function outrasUnidades(morador) {
+    const userId = morador?.userId ?? morador?.user?.id;
+    if (!userId) return [];
+    return moradores.filter((m) => m.id !== morador.id && (m.userId ?? m.user?.id) === userId);
+  }
+
+  function rotuloApto(m) {
+    return rotuloUnidade(m.apartment) || (m.apto ? `Apto ${m.apto}` : "-");
+  }
+
+  function abrirVinculo(morador) {
+    setVinculo({ origem: morador, moradores: new Set([morador.id]), unidades: new Set(), busca: "" });
+  }
+
+  async function confirmarVinculo() {
+    if (!vinculo || vinculando) return;
+    if (!vinculo.moradores.size || !vinculo.unidades.size) { notify("Marque ao menos um morador e uma unidade.", "error"); return; }
+    setVinculando(true);
+    try {
+      const r = await residentApi.linkUnits({ residentIds: [...vinculo.moradores], apartmentIds: [...vinculo.unidades] });
+      const criados = r?.criados?.length ?? 0;
+      const ignorados = r?.ignorados?.length ?? 0;
+      notify(`${criados} vínculo(s) criado(s)${ignorados ? `, ${ignorados} já existia(m)` : ""}. Cada morador entra com o mesmo login e escolhe a unidade.`, "success");
+      setVinculo(null);
+      await carregar();
+    } catch (error) {
+      notify(error?.message ?? "Não foi possível vincular.", "error");
+    } finally { setVinculando(false); }
+  }
+
   async function excluirMorador(id) {
     const morador = moradores.find((m) => m.id === id);
+    const outras = outrasUnidades(morador);
+    if (outras.length) {
+      if (!await confirmDialog(`Remover o vínculo de ${morador.nome} com ${rotuloApto(morador)}?\n\nEle continua em ${outras.map(rotuloApto).join(", ")}, com o mesmo login e senha.`, { title: "Remover vínculo da unidade", danger: true, confirmText: "Remover vínculo" })) return;
+      try {
+        const resposta = await residentApi.remove(id);
+        notify(resposta?.message ?? "Vínculo removido.", "success");
+        await carregar();
+      } catch (error) { notify(error?.message ?? "Não foi possível remover o vínculo.", "error"); }
+      return;
+    }
     if (!await confirmDialog("Deseja realmente excluir este morador?\n\nSe ele não tiver histórico (encomendas, visitas, reservas...), o cadastro e o usuário são apagados definitivamente. Se tiver, o histórico é mantido. Nos dois casos o nome de usuário e o e-mail ficam livres para um novo cadastro.", { title: "Excluir morador", danger: true, confirmText: "Excluir" })) return;
     const reservas = await reservasAtivasDoMorador(morador);
     let cancelarReservas = false;
@@ -557,6 +602,13 @@ function Moradores() {
                       <span>Login: </span>
                       <strong>{morador.usuario || "-"}</strong>
                     </div>
+
+                    {outrasUnidades(morador).length > 0 && (
+                      <div style={{ ...styles.dataPill, background: "#efe3fd", color: "#4c1d95" }}>
+                        <span>Também em: </span>
+                        <strong>{outrasUnidades(morador).map(rotuloApto).join(", ")}</strong>
+                      </div>
+                    )}
                   </div>
 
                   <div style={styles.residentActions}>
@@ -568,10 +620,18 @@ function Moradores() {
                     </button>
 
                     <button
+                      style={styles.editButton}
+                      onClick={() => abrirVinculo(morador)}
+                      title="Dar acesso a outras unidades com o mesmo login"
+                    >
+                      Vincular a outras unidades
+                    </button>
+
+                    <button
                       style={styles.deleteButton}
                       onClick={() => excluirMorador(morador.id)}
                     >
-                      Excluir
+                      {outrasUnidades(morador).length ? "Remover desta unidade" : "Excluir"}
                     </button>
                   </div>
                 </article>
@@ -580,6 +640,56 @@ function Moradores() {
           </div>
         )}
       </section>
+
+      {vinculo && (
+        <div style={styles.modalBackground}>
+          <div style={styles.modal} className="ic-apartment-modal" role="dialog" aria-modal="true" aria-labelledby="ic-vinculo-titulo">
+            <div style={styles.modalTop}>
+              <div>
+                <span style={styles.modalBadge}>Várias unidades</span>
+                <h2 id="ic-vinculo-titulo" style={styles.modalTitle}>Vincular a outras unidades</h2>
+                <p style={{ margin: "6px 0 0", fontSize: "0.9rem", opacity: 0.9 }}>Cada morador marcado continua com o mesmo login e, ao entrar, escolhe a unidade. Encomendas, reservas, visitantes e cobranças ficam separados por unidade.</p>
+              </div>
+            </div>
+            <div style={{ display: "grid", gap: "16px", padding: "18px 0" }}>
+              <fieldset style={{ border: "1px solid #e5dcf5", borderRadius: "14px", padding: "12px 14px", margin: 0 }}>
+                <legend style={{ fontWeight: 800, color: "#4c1d95", padding: "0 6px" }}>1. Moradores de {rotuloApto(vinculo.origem)} (um por um)</legend>
+                {moradores.filter((m) => m.apartamentoId === vinculo.origem.apartamentoId).map((m) => (
+                  <label key={m.id} style={{ display: "flex", alignItems: "center", gap: "10px", padding: "8px 2px", minHeight: "40px", cursor: "pointer" }}>
+                    <input type="checkbox" style={{ width: 20, height: 20 }} checked={vinculo.moradores.has(m.id)}
+                      onChange={(e) => { const s = new Set(vinculo.moradores); if (e.target.checked) s.add(m.id); else s.delete(m.id); setVinculo({ ...vinculo, moradores: s }); }} />
+                    <span><strong>{m.nome}</strong> · {m.tipoMorador}{m.usuario ? ` · login ${m.usuario}` : ""}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset style={{ border: "1px solid #e5dcf5", borderRadius: "14px", padding: "12px 14px", margin: 0 }}>
+                <legend style={{ fontWeight: 800, color: "#4c1d95", padding: "0 6px" }}>2. Unidades que eles também vão acessar</legend>
+                <input placeholder="Pesquisar unidade (ex.: 1204)" value={vinculo.busca} onChange={(e) => setVinculo({ ...vinculo, busca: e.target.value })}
+                  style={{ width: "100%", boxSizing: "border-box", minHeight: "44px", padding: "10px 12px", border: "1px solid #d8cdea", borderRadius: "12px", marginBottom: "8px" }} />
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: "6px", maxHeight: "240px", overflow: "auto" }}>
+                  {apartamentos
+                    .filter((a) => a.id !== vinculo.origem.apartamentoId && a.status !== "INACTIVE")
+                    .filter((a) => !vinculo.busca.trim() || rotuloUnidade(a).toLowerCase().includes(vinculo.busca.trim().toLowerCase()))
+                    .map((a) => (
+                      <label key={a.id} style={{ display: "flex", alignItems: "center", gap: "8px", padding: "8px", border: "1px solid #ece4f8", borderRadius: "10px", cursor: "pointer", minHeight: "40px", background: vinculo.unidades.has(a.id) ? "#f3eafe" : "#fff" }}>
+                        <input type="checkbox" style={{ width: 18, height: 18 }} checked={vinculo.unidades.has(a.id)}
+                          onChange={(e) => { const s = new Set(vinculo.unidades); if (e.target.checked) s.add(a.id); else s.delete(a.id); setVinculo({ ...vinculo, unidades: s }); }} />
+                        <span>{rotuloUnidade(a)}{outrasUnidades(vinculo.origem).some((m) => m.apartamentoId === a.id) ? " · já vinculada" : ""}</span>
+                      </label>
+                    ))}
+                </div>
+              </fieldset>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "#4b5563" }}>Nas outras unidades eles entram com o mesmo tipo e as mesmas permissões, sem ser morador principal. Você pode ajustar depois em cada unidade.</p>
+            </div>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <button type="button" style={styles.cancelButton} onClick={() => setVinculo(null)} disabled={vinculando}>Cancelar</button>
+              <button type="button" style={styles.saveButton} onClick={confirmarVinculo} disabled={vinculando || !vinculo.moradores.size || !vinculo.unidades.size}>
+                {vinculando ? "Vinculando..." : `Vincular ${vinculo.moradores.size} morador(es) a ${vinculo.unidades.size} unidade(s)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {mostrarModal && (
         <div style={styles.modalBackground}>

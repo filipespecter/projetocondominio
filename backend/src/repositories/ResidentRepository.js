@@ -1,3 +1,4 @@
+import { filtroVinculo } from "../utils/unidadeAtiva.js";
 import BaseRepository from "./BaseRepository.js";
 import prisma from "../config/prisma.js";
 
@@ -123,6 +124,8 @@ class ResidentRepository extends BaseRepository {
     const where = {
       userId,
       deletedAt: null,
+      // 28/12/2026: com várias unidades, vale só a unidade escolhida no login.
+      ...filtroVinculo(userId),
     };
 
     if (condominiumId) {
@@ -134,6 +137,7 @@ class ResidentRepository extends BaseRepository {
       where,
       {
         include: this.defaultInclude,
+        orderBy: { createdAt: "asc" },
       }
     );
   }

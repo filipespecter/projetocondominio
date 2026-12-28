@@ -67,7 +67,11 @@ class PrivateServiceRequestService {
     const where = { condominiumId: user.condominiumId, deletedAt: null };
     if (filters.status) where.status = filters.status;
     if (filters.apartmentId) where.apartmentId = filters.apartmentId;
-    if (user.role === "RESIDENT") where.requesterUserId = user.id;
+    if (user.role === "RESIDENT") {
+      where.requesterUserId = user.id;
+      // 28/12/2026: com várias unidades, só as solicitações da unidade em que entrou.
+      if (user.apartmentId) where.apartmentId = user.apartmentId;
+    }
     else if (!["CONDOMINIUM_ADMIN", "MANAGER"].includes(user.role)) throw new ApiError("Você não possui acesso às solicitações de serviço.", 403);
 
     return prisma.privateServiceRequest.findMany({

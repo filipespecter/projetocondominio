@@ -1,3 +1,4 @@
+import { vinculoAtivo } from "../utils/unidadeAtiva.js";
 import BaseRepository from "./BaseRepository.js";
 
 class UserRepository extends BaseRepository {
@@ -15,14 +16,39 @@ class UserRepository extends BaseRepository {
     return {
       condominium: true,
 
-      resident: {
+      // 28/12/2026: o usuário pode ter vínculo com várias unidades.
+      residents: {
+        where: { deletedAt: null },
         include: {
           apartment: true,
         },
+        orderBy: { createdAt: "asc" },
       },
 
       doorman: true,
     };
+  }
+
+  // Mantém "user.resident" (a unidade em uso nesta sessão) para o restante do sistema,
+  // e "user.residents" com todas as unidades vinculadas.
+  comUnidade(user) {
+    if (!user || !Array.isArray(user.residents)) return user;
+    const ativo = vinculoAtivo(user.id);
+    user.resident = user.residents.find((r) => r.id === ativo) ?? user.residents[0] ?? null;
+    return user;
+  }
+
+  async findFirst(where, options = {}) {
+    return this.comUnidade(await super.findFirst(where, options));
+  }
+
+  async findUnique(where, options = {}) {
+    return this.comUnidade(await super.findUnique(where, options));
+  }
+
+  async findMany(where = {}, options = {}) {
+    const rows = await super.findMany(where, options);
+    return Array.isArray(rows) ? rows.map((u) => this.comUnidade(u)) : rows;
   }
 
   async findById(id, condominiumId = null) {
@@ -506,7 +532,9 @@ class UserRepository extends BaseRepository {
             },
           },
 
-          resident: {
+          residents: {
+            where: { deletedAt: null },
+            orderBy: { createdAt: "asc" },
             select: {
               id:
                 true,

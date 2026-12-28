@@ -8,7 +8,7 @@ class AuthSessionService {
   async create(user, context = {}) {
     const sessionId=crypto.randomUUID(), tokenFamilyId=crypto.randomUUID(), jti=crypto.randomUUID();
     const refreshToken=Jwt.generateRefreshToken(user,{sessionId,tokenFamilyId,jti}); const decoded=Jwt.decode(refreshToken);
-    await prisma.authSession.create({data:{id:sessionId,userId:user.id,tokenFamilyId,refreshTokenHash:hash(refreshToken),expiresAt:new Date(decoded.exp*1000),ipAddress:context.ipAddress??null,userAgent:context.userAgent??null}});
+    await prisma.authSession.create({data:{id:sessionId,userId:user.id,tokenFamilyId,refreshTokenHash:hash(refreshToken),expiresAt:new Date(decoded.exp*1000),ipAddress:context.ipAddress??null,userAgent:context.userAgent??null,activeResidentId:context.activeResidentId??null}});
     return {sessionId,accessToken:Jwt.generateAccessToken(user,{sessionId}),refreshToken};
   }
   async rotate(refreshToken, context={}) {
