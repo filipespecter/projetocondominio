@@ -1,0 +1,101 @@
+/* 30/12/2026: COMPESA / Poço — mesmo visual na portaria e no síndico.
+   Cores fixas no roxo da marca (sem amarelo/laranja), não dependem do tema do painel; tudo dentro de .ic-operacional. */
+.ic-operacional {
+  --op-texto: #1f2937;
+  --op-suave: #6b7280;
+  --op-titulo: #4c1d95;
+  --op-cor: #6d28d9;
+  --op-cor-claro: #f5f3ff;
+  --op-cor-borda: #ddd6fe;
+  --op-linha: #e5e7eb;
+  box-sizing: border-box;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--op-linha);
+  border-radius: 24px;
+  padding: clamp(14px, 2.4vw, 26px);
+  box-shadow: 0 12px 34px rgba(17, 24, 39, 0.06);
+  color: var(--op-texto);
+  display: grid;
+  gap: 18px;
+}
+.ic-operacional *, .ic-operacional *::before, .ic-operacional *::after { box-sizing: border-box; }
+.ic-operacional h2, .ic-operacional h3, .ic-operacional p { margin: 0; }
+
+.ic-cps-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; }
+.ic-cps-title { margin-top: 10px !important; color: var(--op-titulo); font-size: clamp(1.35rem, 2.6vw, 1.85rem); line-height: 1.15; }
+.ic-cps-subtitle { margin-top: 10px !important; color: var(--op-titulo); font-size: clamp(1.15rem, 2.2vw, 1.5rem); line-height: 1.2; }
+.ic-cps-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--op-cor-claro); color: var(--op-cor); border: 1px solid var(--op-cor-borda); padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.ic-cps-chip-forte { background: #ede9fe; color: var(--op-titulo); }
+
+.ic-cps-resumo { display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 10px; flex: 1 1 420px; max-width: 620px; }
+.ic-cps-metric { background: var(--op-cor-claro); border: 1px solid var(--op-cor-borda); border-radius: 16px; padding: 10px 14px; min-width: 0; }
+.ic-cps-metric span { display: block; font-size: 12px; font-weight: 700; color: var(--op-cor); }
+.ic-cps-metric strong { display: block; margin-top: 2px; font-size: 1.05rem; color: var(--op-titulo); overflow-wrap: break-word; }
+
+.ic-cps-box { background: #fafafa; border: 1px solid var(--op-linha); border-radius: 20px; padding: clamp(12px, 2vw, 20px); min-width: 0; }
+.ic-cps-form { display: grid; gap: 16px; }
+.ic-cps-secao { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--op-titulo); }
+.ic-cps-secao span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #ede9fe; color: var(--op-cor); font-size: 12px; }
+.ic-cps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.ic-cps-grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.ic-cps-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ic-cps-field > span { font-size: 13px; font-weight: 800; color: #374151; }
+.ic-cps-field input, .ic-cps-field select, .ic-cps-field textarea { width: 100%; min-height: 44px; padding: 11px 13px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; font: inherit; font-size: 14px; color: var(--op-texto); outline: none; margin: 0; }
+.ic-cps-field input:focus, .ic-cps-field select:focus, .ic-cps-field textarea:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.15); }
+.ic-cps-field textarea { min-height: 90px; resize: vertical; }
+.ic-cps-field-agua > span { color: var(--op-cor); }
+.ic-cps-field-agua input { border-color: var(--op-cor-borda); }
+.ic-cps-consumo { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; padding: 10px 14px; border-radius: 14px; background: #ede9fe; border: 1px solid #c4b5fd; color: var(--op-titulo); align-self: end; }
+.ic-cps-consumo span { font-size: 12px; font-weight: 700; }
+.ic-cps-consumo strong { font-size: 1.15rem; }
+
+.ic-cps-btn { margin: 0 !important; min-height: 42px; padding: 10px 16px; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1.1; transition: filter .15s, box-shadow .15s; }
+.ic-cps-btn:hover:not(:disabled) { filter: brightness(0.97); box-shadow: 0 4px 12px rgba(17, 24, 39, 0.08); }
+.ic-cps-btn:disabled { opacity: .6; cursor: not-allowed; }
+.ic-cps-btn-salvar { background: linear-gradient(135deg, #4c1d95, #7c3aed); color: #fff; border: 0; }
+.ic-cps-btn-neutro { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+.ic-cps-btn-corrigir { background: #fff; color: var(--op-cor); border: 1px solid #c4b5fd; }
+.ic-cps-btn-excluir { background: #fff; color: #b91c1c; border: 1px solid #fecaca; }
+.ic-cps-form-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+
+.ic-cps-hist-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+.ic-cps-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.ic-cps-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; background: #fff; border: 1px solid var(--op-linha); border-left: 4px solid #7c3aed; border-radius: 16px; padding: 14px; }
+.ic-cps-card-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ic-cps-icone { width: 44px; height: 44px; border-radius: 13px; background: #ede9fe; display: grid; place-items: center; font-size: 22px; }
+.ic-cps-card-id h3 { font-size: 1rem; color: var(--op-texto); overflow-wrap: anywhere; }
+.ic-cps-card-id p { margin-top: 3px !important; font-size: 13px; color: var(--op-suave); overflow-wrap: anywhere; }
+.ic-cps-card-id strong { color: #374151; }
+.ic-cps-poco { justify-self: end; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; white-space: nowrap; }
+.ic-cps-poco-ligado { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+.ic-cps-leituras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ic-cps-leituras > div { min-width: 0; padding: 8px 10px; border-radius: 12px; background: #f9fafb; border: 1px solid var(--op-linha); }
+.ic-cps-leituras span { display: block; font-size: 11px; font-weight: 700; color: var(--op-suave); text-transform: uppercase; letter-spacing: .03em; }
+.ic-cps-leituras strong { display: block; margin-top: 2px; font-size: 14px; color: var(--op-texto); overflow-wrap: anywhere; }
+.ic-cps-leituras .ic-cps-leitura-consumo { background: var(--op-cor-claro); border-color: var(--op-cor-borda); }
+.ic-cps-leitura-consumo span, .ic-cps-leitura-consumo strong { color: var(--op-titulo); }
+.ic-cps-obs { padding: 8px 10px; border-radius: 12px; background: var(--op-cor-claro); border: 1px solid var(--op-cor-borda); color: var(--op-titulo); font-size: 13px; overflow-wrap: anywhere; }
+.ic-cps-card-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px dashed var(--op-linha); }
+
+.ic-cps-vazio { text-align: center; padding: 36px 16px; border: 1px dashed var(--op-cor-borda); border-radius: 16px; background: var(--op-cor-claro); }
+.ic-cps-vazio-icone { font-size: 38px; margin-bottom: 8px; }
+.ic-cps-vazio h3 { color: var(--op-texto); }
+.ic-cps-vazio p { margin-top: 6px !important; color: var(--op-suave); }
+
+@media (max-width: 640px) {
+  .ic-cps-resumo { grid-template-columns: repeat(3, minmax(0, 1fr)); flex-basis: 100%; max-width: none; gap: 8px; }
+  .ic-cps-metric { padding: 8px 10px; }
+  .ic-cps-metric span { font-size: 11px; }
+  .ic-cps-metric strong { font-size: .95rem; }
+}
+@media (max-width: 420px) {
+  .ic-cps-resumo { grid-template-columns: 1fr 1fr; }
+  .ic-cps-resumo .ic-cps-metric:last-child { grid-column: 1 / -1; }
+  .ic-cps-card-top { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; }
+  .ic-cps-poco { grid-column: 2; grid-row: 2; justify-self: start; }
+  .ic-cps-icone { width: 40px; height: 40px; font-size: 20px; }
+  .ic-cps-leituras { grid-template-columns: 1fr 1fr; }
+  .ic-cps-leituras .ic-cps-leitura-consumo { grid-column: 1 / -1; }
+  .ic-cps-card-acoes .ic-cps-btn { font-size: 13px; padding: 10px 8px; }
+}

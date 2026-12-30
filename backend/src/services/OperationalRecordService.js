@@ -52,16 +52,20 @@ class OperationalRecordService extends BaseService {
     };
   }
 
+  // Porteiro: só os próprios registros do plantão em aberto (corrigir e, desde 30/12/2026, excluir).
+  async garantirDoPlantao(before, user, acao) {
+    if (user?.role !== "DOORMAN") return;
+    const inicio = await plantaoAberto(user);
+    if (!inicio || before.createdByUserId !== user.id || new Date(before.createdAt) < inicio) {
+      throw new ApiError(`Você só pode ${acao} os seus registros do plantão em aberto. Para outros, fale com o síndico.`, 403);
+    }
+  }
+
   // 28/12/2026: correção. Síndico/gerente: qualquer registro. Porteiro: só os dele, no plantão aberto.
   async update(id, condominiumId, data, user, requestContext = null) {
     const before = await operationalRecordRepository.findById(id, condominiumId);
     if (!before) throw new ApiError("Registro operacional não encontrado.", 404);
-    if (user?.role === "DOORMAN") {
-      const inicio = await plantaoAberto(user);
-      if (!inicio || before.createdByUserId !== user.id || new Date(before.createdAt) < inicio) {
-        throw new ApiError("Você só pode corrigir os seus registros do plantão em aberto. Para outros, fale com o síndico.", 403);
-      }
-    }
+    await this.garantirDoPlantao(before, user, "corrigir");
     const updated = await operationalRecordRepository.update({ id, condominiumId, deletedAt: null }, this.dados(data));
     await AuditLogService.logUpdate({ condominiumId, user, module: "OPERATIONAL_RECORD", referenceId: id, beforeData: before, afterData: updated, details: "Registro operacional COMPESA/Poço corrigido.", requestContext });
     return updated;
@@ -90,6 +94,7 @@ class OperationalRecordService extends BaseService {
   async remove(id, condominiumId, user, requestContext=null) {
     const before = await operationalRecordRepository.findById(id, condominiumId);
     if (!before) throw new ApiError("Registro operacional não encontrado.",404);
+    await this.garantirDoPlantao(before, user, "excluir");
     const ok = await operationalRecordRepository.softDelete(id, condominiumId);
     if (!ok) throw new ApiError("Não foi possível excluir o registro operacional.",409);
     await AuditLogService.logDelete({ condominiumId, user, module:"OPERATIONAL_RECORD", referenceId:id, beforeData:before, details:"Registro operacional removido.", requestContext });
