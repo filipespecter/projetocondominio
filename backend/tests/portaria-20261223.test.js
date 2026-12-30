@@ -39,7 +39,8 @@ test("plantão: edição só de registros feitos no plantão aberto", async () =
   const anterior = { createdAt: new Date(t0.getTime() - H) };
   assert.equal(await Plantao.podeEditar(porteiro, doPlantao, db, new Date(t0.getTime() + 6 * H)), true);
   assert.equal(await Plantao.podeEditar(porteiro, anterior, db, new Date(t0.getTime() + 6 * H)), false);
-  assert.equal(await Plantao.podeEditar(porteiro, doPlantao, db, new Date(t0.getTime() + 12 * H + 1)), false, "passou de 12h");
+  // 30/12/2026: passar de 12h não trava mais; continua editável até encerrar o plantão.
+  assert.equal(await Plantao.podeEditar(porteiro, doPlantao, db, new Date(t0.getTime() + 12 * H + 1)), true, "passou de 12h, plantão ainda aberto");
   d.dutyEndedAt = new Date(t0.getTime() + 8 * H);
   assert.equal(await Plantao.podeEditar(porteiro, doPlantao, db, new Date(t0.getTime() + 9 * H)), false, "plantão encerrado");
 });

@@ -123,7 +123,7 @@ function DashboardPorteiroLayout() {
       return;
     }
     if (!await confirmDialog(
-      "Passagem de plantão registrada.\n\nEncerrar o plantão agora? Depois disso os registros deste plantão não podem mais ser editados e você sai do sistema.",
+      `Passagem de plantão registrada.${situacao?.overtime ? "\n\nO plantão passou de 12 horas: o síndico vai receber um aviso com a hora de entrada e de saída." : ""}\n\nEncerrar o plantão agora? Depois disso os registros deste plantão não podem mais ser editados e você sai do sistema.`,
       { title: "Encerrar plantão", confirmText: "Encerrar plantão", cancelText: "Voltar", danger: true }
     )) return;
     try {

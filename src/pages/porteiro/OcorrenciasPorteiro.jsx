@@ -159,7 +159,7 @@ function OcorrenciasPorteiro() {
       {plantao && (
         <div className={`ic-livro-plantao ${plantao.open ? "aberto" : "fechado"}`} role="status">
           {plantao.open
-            ? <>Plantão iniciado às <strong>{hora(plantao.startedAt)}</strong>. Você pode editar os registros deste plantão até <strong>{hora(plantao.endsAt)}</strong>.{plantao.hasHandover ? " Passagem de plantão registrada." : " Antes de encerrar o plantão, registre a passagem de plantão."}</>
+            ? <>Plantão iniciado às <strong>{hora(plantao.startedAt)}</strong>. Você pode editar os registros deste plantão até encerrar o plantão (previsto: <strong>{hora(plantao.endsAt)}</strong>).{plantao.hasHandover ? " Passagem de plantão registrada." : " Antes de encerrar o plantão, registre a passagem de plantão."}{plantao.overtime ? <><br /><strong>O plantão passou de 12 horas.</strong> Registre a passagem e encerre o plantão; o síndico recebe um aviso com a hora de entrada e de saída.</> : null}</>
             : <>Plantão encerrado{plantao.endedAt ? ` às ${hora(plantao.endedAt)}` : ""}. Os registros dele não podem mais ser editados.</>}
         </div>
       )}
