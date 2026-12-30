@@ -53,13 +53,13 @@ test("retirada: aviso por WhatsApp/e-mail com quem retirou, sem código", async 
   assert.equal((s.match(/PackagePickupNoticeService\.later\(/g) || []).length, 2);
 });
 
-test("COMPESA/Poço: portaria vê, registra e corrige os próprios no plantão; excluir só síndico", () => {
+test("COMPESA/Poço: portaria vê, registra e corrige os próprios no plantão (30/12: também exclui os próprios)", () => {
   const r = ler("../src/routes/operational-record.routes.js");
   assert.match(r, /const portaria=authorizeRoles\("CONDOMINIUM_ADMIN","MANAGER","DOORMAN"\)/);
   assert.match(r, /\.get\("\/",portaria/);
   assert.match(r, /\.post\("\/",portaria/);
   assert.match(r, /\.patch\("\/:id",portaria/);
-  assert.match(r, /\.delete\("\/:id",roles/);
+  assert.match(r, /\.delete\("\/:id",portaria/);
   const s = ler("../src/services/OperationalRecordService.js");
   assert.match(s, /before\.createdByUserId !== user\.id \|\| new Date\(before\.createdAt\) < inicio/);
 });
